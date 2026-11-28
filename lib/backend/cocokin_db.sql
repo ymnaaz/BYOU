@@ -38,8 +38,7 @@ CREATE TABLE IF NOT EXISTS produk (
     deskripsi TEXT,
     harga DECIMAL(12, 2) NOT NULL,
     purchase_url VARCHAR(255),
-    gambar VARCHAR(255),
-    stok INT DEFAULT 10
+    gambar VARCHAR(255)
 );
 
 -- 4. TABEL SHADE
@@ -83,14 +82,14 @@ CREATE TABLE IF NOT EXISTS langganan_premium (
 INSERT INTO pengguna (nama, email, password, role, status_premium) VALUES
 ('Yumna', 'yumna@gmail.com', 'password123', 'user', FALSE),
 ('Admin Cocokin', 'admin@cocokin.id', 'admin123', 'admin', TRUE)
-ON DUPLICATE KEY UPDATE nama=VALUES(nama);
+ON CONFLICT (email) DO UPDATE SET nama = EXCLUDED.nama;
 
 INSERT INTO produk (id_produk, nama_produk, brand, kategori, deskripsi, harga, purchase_url, gambar) VALUES
 (1, 'Lip Cream', 'Make Over', 'Lip Product', 'Tekstur creamy tahan lama dengan formula transferproof matte finish.', 45000, 'https://shopee.co.id/search?keyword=makeover%20lip%20cream%20teracotta', 'lip_cream.png'),
 (2, 'Blush On', 'Emina', 'Blush', 'Blush powder halus dengan pigmentasi natural dan buildable untuk rona pipi segar.', 55000, 'https://shopee.co.id/search?keyword=emina%20blush%20peach', 'blush.png'),
 (3, 'Eyeshadow Palette', 'Wardah', 'Eye Makeup', '9 warna earthy hangat bernuansa cokelat dan emas dengan tekstur powdery halus.', 125000, 'https://shopee.co.id/search?keyword=wardah%20eyeshadow%20palette%20warm', 'eyeshadow.png'),
 (4, 'Liquid Foundation', 'Maybelline', 'Complexion', 'Coverage medium hingga full dengan matte finish tahan 24 jam.', 135000, 'https://shopee.co.id/search?keyword=maybelline%20foundation%20warm%20medium', 'foundation.png')
-ON DUPLICATE KEY UPDATE nama_produk=VALUES(nama_produk);
+ON CONFLICT (id_produk) DO UPDATE SET nama_produk = EXCLUDED.nama_produk;
 
 INSERT INTO shade (id_produk, nama_shade, kode_warna, skin_tone, undertone, personal_color) VALUES
 (1, 'Warm Teracotta', '#B24B3B', 'Medium', 'Warm', 'Warm Autumn'),

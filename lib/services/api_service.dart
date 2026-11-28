@@ -476,13 +476,101 @@ class ApiService {
     }
   }
 
-  /// 7. Ambil Katalog Produk (Local Dart Backend -> Supabase -> Fallback Katalog)
+  /// 7. Ambil Katalog Produk (Supabase -> Local Dart Backend -> Fallback Katalog)
   static Future<List<Map<String, dynamic>>> fetchProducts({
     String? category,
     String? undertone,
     int? maxBudget,
   }) async {
-    // A. Ambil dari Local Dart Backend (db.json)
+    // A. Ambil langsung dari Supabase Cloud (Tabel produk & shade)
+    try {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 4);
+
+      final filterCategory = (category != null && category.isNotEmpty && category != 'Semua')
+          ? '&kategori=eq.${Uri.encodeComponent(category)}'
+          : '';
+      final filterPrice = maxBudget != null ? '&harga=lte.$maxBudget' : '';
+
+      final uri = Uri.parse(
+        '$restBaseUrl/produk?select=*,shade(*)$filterCategory$filterPrice&order=id_produk.asc',
+      );
+      final req = await client.getUrl(uri);
+      _attachSupabaseHeaders(req.headers);
+
+      final res = await req.close();
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final rows = jsonDecode(body) as List;
+
+        if (rows.isNotEmpty) {
+          final mapped = <Map<String, dynamic>>[];
+          for (final row in rows) {
+            final shadesList = (row['shade'] as List? ?? []);
+            
+            // Filter undertone jika ditentukan (mencakup substring atau jika ada salah satu shade yang cocok)
+            if (undertone != null && undertone.isNotEmpty) {
+              final match = shadesList.any((s) {
+                final u = (s['undertone'] as String? ?? '').toLowerCase();
+                return u.contains(undertone.toLowerCase()) ||
+                    (s['skin_tone'] as String? ?? '').toLowerCase().contains(undertone.toLowerCase());
+              });
+              if (!match && shadesList.isNotEmpty) {
+                continue;
+              }
+            }
+
+            final firstShade = shadesList.isNotEmpty ? shadesList.first as Map<String, dynamic> : null;
+            final shadeName = firstShade != null ? (firstShade['nama_shade'] as String? ?? '') : 'Universal';
+            final hexStr = firstShade != null ? (firstShade['kode_warna'] as String? ?? '#B6634B') : '#B6634B';
+            final parsedHex = int.tryParse(hexStr.replaceAll('#', ''), radix: 16) ?? 0xFFB6634B;
+            final colorHex = 0xFF000000 | parsedHex;
+
+            final priceNum = (row['harga'] as num?)?.toInt() ?? 50000;
+            final cat = row['kategori'] as String? ?? 'Complexion';
+
+            mapped.add({
+              'id': 'prod-${row['id_produk']}',
+              'name': row['nama_produk'] ?? '',
+              'brand': row['brand'] ?? '',
+              'shade': shadeName,
+              'shadeHex': colorHex,
+              'price': priceNum,
+              'priceLabel': 'Rp${_formatThousand(priceNum)}',
+              'category': cat,
+              'type': cat == 'Blush'
+                  ? 'blush'
+                  : cat == 'Eye Makeup'
+                      ? 'eyeshadow'
+                      : cat == 'Complexion'
+                          ? 'cushion'
+                          : 'lip',
+              'description': row['deskripsi'] ?? 'Produk kecantikan pilihan.',
+              'whyMatch': 'Direkomendasikan khusus untuk karakteristik dan rona kulitmu.',
+              'allShades': shadesList.map((s) {
+                final hStr = (s['kode_warna'] as String? ?? '#B6634B').replaceAll('#', '');
+                final cHex = 0xFF000000 | (int.tryParse(hStr, radix: 16) ?? 0xB6634B);
+                return {
+                  'name': s['nama_shade'] ?? '',
+                  'hex': cHex,
+                  'skinTone': s['skin_tone'] ?? '',
+                  'undertone': s['undertone'] ?? '',
+                  'personalColor': s['personal_color'] ?? '',
+                };
+              }).toList(),
+              'shopeeUrl': row['purchase_url'] ?? 'https://shopee.co.id',
+              'tokopediaUrl': 'https://www.tokopedia.com/search?st=product&q=${Uri.encodeComponent('${row['brand']} ${row['nama_produk']}')}',
+            });
+          }
+
+          if (mapped.isNotEmpty) {
+            return mapped;
+          }
+        }
+      }
+    } catch (_) {}
+
+    // B. Ambil dari Local Dart Backend (db.json)
     try {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 2);
@@ -510,7 +598,21 @@ class ApiService {
       }
     } catch (_) {}
 
-    // B. Fallback ke Katalog Lengkap Lokal
+    // C. Fallback ke Katalog Lengkap Lokal
     return kCatalogProducts;
+  }
+
+  static String _formatThousand(int number) {
+    final str = number.toString();
+    final buffer = StringBuffer();
+    int count = 0;
+    for (int i = str.length - 1; i >= 0; i--) {
+      buffer.write(str[i]);
+      count++;
+      if (count % 3 == 0 && i > 0) {
+        buffer.write('.');
+      }
+    }
+    return buffer.toString().split('').reversed.join('');
   }
 }

@@ -17,6 +17,14 @@ Aplikasi mobile Personal Color Analysis & Rekomendasi Makeup untuk mata kuliah I
   - Membuka palet warna lengkap beserta deskripsi karakteristik kulit.
   - Dapat diaktifkan melalui kartu **Buka Kunci Personal Color** di halaman **Akun** atau langsung pada kartu yang terkunci di halaman **Hasil Analisis**.
 
+## Konsistensi Desain & Prinsip Anti-Regresi
+1. **Design System Baku:**
+   - Seluruh halaman wajib mengacu pada sistem warna `CocokinColors` (`primaryMauve`, `bgMain`, `bgCard`, `textDark`, `borderLight`) dengan tipografi serif elegan (`Georgia`) untuk judul dan sans-serif bersih untuk teks isi.
+   - Desain mengutamakan tampilan aplikasi mobile profesional yang bersih dan natural, menghindari placeholder atau gaya teks artifisial ("AI lookalike").
+2. **Prinsip Anti-Regresi (Fitur Terkunci/Stabil):**
+   - Bagian dan fitur yang telah diuji dan berfungsi dengan benar (misalnya: *Live Camera Viewfinder* dengan panduan oval wajah, *Toggle* visibilitas password, interaksi pan/zoom foto, dan sistem navigasi 4 tab) **bersifat permanen dan tidak boleh diubah/dirusak saat ada pembaruan pada modul lain** (seperti pembaruan katalog produk atau database).
+   - Setiap perubahan baru wajib bersifat modular (terisolasi) sehingga tidak menimbulkan efek samping (*side-effects*) pada kode yang sudah stabil.
+
 ## Struktur Kode (`lib/`)
 ### 1. Halaman Antarmuka (`lib/halaman/`)
 - `lib/main.dart` — Navigasi utama aplikasi (4 tab bottom navigation bar)

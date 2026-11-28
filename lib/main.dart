@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'halaman/beranda_page.dart';
 import 'halaman/auth_page.dart';
@@ -55,9 +58,12 @@ class MainMobileShell extends StatefulWidget {
   State<MainMobileShell> createState() => _MainMobileShellState();
 }
 
-class _MainMobileShellState extends State<MainMobileShell> {
+class _MainMobileShellState extends State<MainMobileShell>
+    with WidgetsBindingObserver {
   String currentPage = 'beranda';
   String _redirectAfterLogin = 'beranda';
+  String _pageBeforeRekomendasi = 'beranda';
+  String _pageBeforeRiwayat = 'profil';
   int bottomNavIndex = 0;
   String? loggedInUser;
   bool isPremiumUser = false;
@@ -71,12 +77,165 @@ class _MainMobileShellState extends State<MainMobileShell> {
     personalColor: 'Warm Autumn',
   );
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _restoreSessionState();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _saveSessionState();
+    }
+  }
+
+  File? _getSessionFile() {
+    if (kIsWeb) return null;
+    try {
+      final tempDir = Directory.systemTemp;
+      if (Platform.isAndroid) {
+        final filesDir = Directory('${tempDir.parent.path}/files');
+        if (!filesDir.existsSync()) {
+          filesDir.createSync(recursive: true);
+        }
+        return File('${filesDir.path}/cocokin_session.json');
+      }
+      return File('${tempDir.path}/cocokin_session.json');
+    } catch (_) {
+      try {
+        return File('${Directory.systemTemp.path}/cocokin_session.json');
+      } catch (_) {
+        return null;
+      }
+    }
+  }
+
+  void _saveSessionState() {
+    final file = _getSessionFile();
+    if (file == null) return;
+    try {
+      final String persistedPage =
+          currentPage == 'loading' ? 'hasil' : currentPage;
+      final payload = <String, dynamic>{
+        'loggedInUser': loggedInUser,
+        'isPremiumUser': isPremiumUser,
+        'currentPage': persistedPage,
+        'redirectAfterLogin': _redirectAfterLogin,
+        'pageBeforeRekomendasi': _pageBeforeRekomendasi,
+        'pageBeforeRiwayat': _pageBeforeRiwayat,
+        'bottomNavIndex': bottomNavIndex,
+        'selectedProduct': selectedProduct,
+        'latestAnalysisResult': {
+          'skinTone': _latestAnalysisResult.skinTone,
+          'skinToneHex': _latestAnalysisResult.skinToneHex,
+          'undertone': _latestAnalysisResult.undertone,
+          'undertoneHex': _latestAnalysisResult.undertoneHex,
+          'personalColor': _latestAnalysisResult.personalColor,
+          'summary': _latestAnalysisResult.summary,
+          'confidence': _latestAnalysisResult.confidence,
+          'palette': _latestAnalysisResult.palette,
+          'metrics': _latestAnalysisResult.metrics,
+          'isPremiumLocked': _latestAnalysisResult.isPremiumLocked,
+        },
+      };
+      file.writeAsStringSync(jsonEncode(payload), flush: true);
+    } catch (_) {}
+  }
+
+  void _restoreSessionState() {
+    final file = _getSessionFile();
+    if (file == null || !file.existsSync()) return;
+    try {
+      final raw = file.readAsStringSync();
+      if (raw.trim().isEmpty) return;
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+
+      final savedUser = decoded['loggedInUser'] as String?;
+      loggedInUser = (savedUser != null && savedUser.trim().isNotEmpty)
+          ? savedUser.trim()
+          : null;
+      isPremiumUser = decoded['isPremiumUser'] == true;
+      _redirectAfterLogin =
+          decoded['redirectAfterLogin'] as String? ?? 'beranda';
+      _pageBeforeRekomendasi =
+          decoded['pageBeforeRekomendasi'] as String? ?? 'beranda';
+      _pageBeforeRiwayat =
+          decoded['pageBeforeRiwayat'] as String? ?? 'profil';
+      bottomNavIndex = (decoded['bottomNavIndex'] as num?)?.toInt() ?? 0;
+
+      if (decoded['selectedProduct'] is Map) {
+        final restoredProd =
+            Map<String, dynamic>.from(decoded['selectedProduct'] as Map);
+        if (restoredProd['allShades'] is List) {
+          restoredProd['allShades'] = (restoredProd['allShades'] as List)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+        }
+        selectedProduct = restoredProd;
+      }
+
+      if (decoded['latestAnalysisResult'] is Map) {
+        _latestAnalysisResult = AnalysisResultModel.fromJson(
+          Map<String, dynamic>.from(decoded['latestAnalysisResult'] as Map),
+        );
+      }
+
+      final savedPage = decoded['currentPage'] as String? ?? 'beranda';
+      if (loggedInUser == null) {
+        const protectedPages = {
+          'kamera',
+          'loading',
+          'hasil',
+          'riwayat',
+          'rekomendasi',
+          'detail_produk',
+        };
+        currentPage = protectedPages.contains(savedPage) ? 'beranda' : savedPage;
+      } else {
+        currentPage = savedPage == 'loading' ? 'hasil' : savedPage;
+      }
+    } catch (_) {}
+  }
+
+  void _clearSessionState() {
+    final file = _getSessionFile();
+    try {
+      if (file != null && file.existsSync()) {
+        file.deleteSync();
+      }
+    } catch (_) {}
+  }
+
   String get _currentUserEmail => loggedInUser != null
       ? '${loggedInUser!.toLowerCase().replaceAll(' ', '')}@gmail.com'
       : 'yumna@gmail.com';
 
   void navigateTo(String page) {
     setState(() {
+      if (page == 'rekomendasi' &&
+          currentPage != 'rekomendasi' &&
+          currentPage != 'detail_produk' &&
+          currentPage != 'login' &&
+          currentPage != 'daftar') {
+        _pageBeforeRekomendasi = currentPage;
+      }
+      if (page == 'riwayat' &&
+          currentPage != 'riwayat' &&
+          currentPage != 'login' &&
+          currentPage != 'daftar') {
+        _pageBeforeRiwayat = currentPage;
+      }
+
       if ((page == 'kamera' || page == 'rekomendasi') && loggedInUser == null) {
         _redirectAfterLogin = page;
         currentPage = 'login';
@@ -84,6 +243,7 @@ class _MainMobileShellState extends State<MainMobileShell> {
         currentPage = page;
       }
     });
+    _saveSessionState();
   }
 
   void handleBack() {
@@ -99,12 +259,17 @@ class _MainMobileShellState extends State<MainMobileShell> {
       } else if (currentPage == 'hasil') {
         currentPage = 'kamera';
       } else if (currentPage == 'riwayat') {
-        currentPage = 'profil';
+        currentPage = (_pageBeforeRiwayat == 'hasil') ? 'hasil' : 'profil';
       } else if (currentPage == 'carakerja') {
         currentPage = 'profil';
       } else if (currentPage == 'rekomendasi') {
-        currentPage = 'beranda';
-        bottomNavIndex = 0;
+        if (_pageBeforeRekomendasi == 'hasil' ||
+            _pageBeforeRekomendasi == 'riwayat') {
+          currentPage = _pageBeforeRekomendasi;
+        } else {
+          currentPage = 'beranda';
+          bottomNavIndex = 0;
+        }
       } else if (currentPage == 'detail_produk') {
         currentPage = 'rekomendasi';
       } else if (currentPage == 'profil') {
@@ -115,6 +280,7 @@ class _MainMobileShellState extends State<MainMobileShell> {
         bottomNavIndex = 0;
       }
     });
+    _saveSessionState();
   }
 
   String get _activeLandingTab {
@@ -164,6 +330,7 @@ class _MainMobileShellState extends State<MainMobileShell> {
                     currentPage = 'beranda';
                     bottomNavIndex = 0;
                   });
+                  _saveSessionState();
                 },
                 child: const Text(
                   'cocokin.',
@@ -208,8 +375,11 @@ class _MainMobileShellState extends State<MainMobileShell> {
                         onTap: () {
                           setState(() {
                             loggedInUser = null;
+                            isPremiumUser = false;
                             currentPage = 'beranda';
+                            bottomNavIndex = 0;
                           });
+                          _clearSessionState();
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -325,6 +495,7 @@ class _MainMobileShellState extends State<MainMobileShell> {
               loggedInUser = name;
               currentPage = _redirectAfterLogin;
             });
+            _saveSessionState();
           },
         );
       case 'daftar':
@@ -337,6 +508,7 @@ class _MainMobileShellState extends State<MainMobileShell> {
               loggedInUser = name;
               currentPage = _redirectAfterLogin;
             });
+            _saveSessionState();
           },
         );
       case 'kamera':
@@ -380,6 +552,7 @@ class _MainMobileShellState extends State<MainMobileShell> {
               selectedProduct = prod;
               currentPage = 'detail_produk';
             });
+            _saveSessionState();
           },
         );
       case 'detail_produk':
@@ -400,7 +573,9 @@ class _MainMobileShellState extends State<MainMobileShell> {
               loggedInUser = null;
               isPremiumUser = false;
               currentPage = 'beranda';
+              bottomNavIndex = 0;
             });
+            _clearSessionState();
           },
           onOpenRiwayat: () => navigateTo('riwayat'),
           onOpenCaraKerja: () => navigateTo('carakerja'),
@@ -408,6 +583,7 @@ class _MainMobileShellState extends State<MainMobileShell> {
             await ApiService.unlockPremium(_currentUserEmail);
             if (mounted) {
               setState(() => isPremiumUser = true);
+              _saveSessionState();
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   backgroundColor: CocokinColors.textDark,
@@ -452,6 +628,7 @@ class _MainMobileShellState extends State<MainMobileShell> {
                 currentPage = 'beranda';
                 bottomNavIndex = 0;
               });
+              _saveSessionState();
             },
           ),
           _buildNavItem(
@@ -484,6 +661,7 @@ class _MainMobileShellState extends State<MainMobileShell> {
               setState(() {
                 currentPage = 'profil';
               });
+              _saveSessionState();
             },
           ),
         ],
@@ -538,20 +716,27 @@ class _MainMobileShellState extends State<MainMobileShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: CocokinColors.bgMain,
-      body: SafeArea(
-        child: Column(
-          children: [
-            buildMobileAppBar(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-                child: buildPageBody(),
+    return PopScope(
+      canPop: currentPage == 'beranda',
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        handleBack();
+      },
+      child: Scaffold(
+        backgroundColor: CocokinColors.bgMain,
+        body: SafeArea(
+          child: Column(
+            children: [
+              buildMobileAppBar(),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                  child: buildPageBody(),
+                ),
               ),
-            ),
-            buildBottomNavBar(),
-          ],
+              buildBottomNavBar(),
+            ],
+          ),
         ),
       ),
     );

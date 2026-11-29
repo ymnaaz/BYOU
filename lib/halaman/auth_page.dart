@@ -51,8 +51,10 @@ class _AuthPageState extends State<AuthPage> {
       setState(() => _errorMsg = 'Email dan password wajib diisi.');
       return;
     }
-    if (!email.contains('@')) {
-      setState(() => _errorMsg = 'Format email tidak valid.');
+    if (!ApiService.isValidEmail(email)) {
+      setState(
+        () => _errorMsg = 'Format email tidak valid (contoh: nama@gmail.com).',
+      );
       return;
     }
     if (widget.isRegister) {
@@ -122,6 +124,151 @@ class _AuthPageState extends State<AuthPage> {
       });
     } else {
       widget.onAuthSuccess(displayName);
+    }
+  }
+
+  Future<void> _showForgotPasswordDialog() async {
+    final resetEmailCtrl = TextEditingController(text: _emailCtrl.text.trim());
+    String? dialogError;
+    bool isSending = false;
+
+    final resultMsg = await showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              backgroundColor: CocokinColors.bgMain,
+              title: const Text(
+                'Lupa Password',
+                style: TextStyle(
+                  fontFamily: 'Georgia',
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: CocokinColors.textDark,
+                ),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Masukkan alamat email akunmu. Sistem akan mengirimkan instruksi reset password ke email tersebut.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: CocokinColors.textBody,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (dialogError != null) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(8),
+                      margin: const EdgeInsets.only(bottom: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFBEAEA),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        dialogError!,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFF9E3A3A),
+                        ),
+                      ),
+                    ),
+                  ],
+                  TextField(
+                    controller: resetEmailCtrl,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: CocokinColors.textDark,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'nama@gmail.com',
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSending ? null : () => Navigator.pop(ctx),
+                  child: const Text(
+                    'Batal',
+                    style: TextStyle(color: CocokinColors.textMuted),
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: isSending
+                      ? null
+                      : () async {
+                          final targetEmail = resetEmailCtrl.text.trim();
+                          if (targetEmail.isEmpty) {
+                            setDialogState(
+                              () => dialogError = 'Email wajib diisi.',
+                            );
+                            return;
+                          }
+                          if (!ApiService.isValidEmail(targetEmail)) {
+                            setDialogState(
+                              () => dialogError =
+                                  'Format email tidak valid (contoh: nama@gmail.com).',
+                            );
+                            return;
+                          }
+
+                          setDialogState(() {
+                            dialogError = null;
+                            isSending = true;
+                          });
+
+                          final res = await ApiService.requestPasswordReset(
+                            email: targetEmail,
+                          );
+
+                          if (!ctx.mounted) return;
+                          if (res['success'] == true) {
+                            Navigator.pop(
+                              ctx,
+                              res['message'] as String? ??
+                                  'Permintaan reset password berhasil dikirim.',
+                            );
+                          } else {
+                            setDialogState(() {
+                              isSending = false;
+                              dialogError = res['message'] as String? ??
+                                  'Gagal memproses permintaan reset password.';
+                            });
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: CocokinColors.primaryMauve,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: Text(isSending ? 'Mengirim...' : 'Kirim Reset'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (resultMsg != null && mounted) {
+      setState(() {
+        _errorMsg = null;
+        _successBanner = resultMsg;
+      });
     }
   }
 
@@ -284,6 +431,22 @@ class _AuthPageState extends State<AuthPage> {
               onToggleObscure: () {
                 setState(() => _obscureConfirm = !_obscureConfirm);
               },
+            ),
+          ] else ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: GestureDetector(
+                onTap: _showForgotPasswordDialog,
+                child: const Text(
+                  'Lupa Password?',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: CocokinColors.primaryMauve,
+                  ),
+                ),
+              ),
             ),
           ],
 

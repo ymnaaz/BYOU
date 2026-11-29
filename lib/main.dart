@@ -89,6 +89,39 @@ class _MainMobileShellState extends State<MainMobileShell>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _restoreSessionState();
+    if (loggedInUser != null) {
+      _refreshMembershipFromSupabase();
+    }
+  }
+
+  /// Sinkronisasi status membership dengan prioritas:
+  /// 1. Supabase Cloud -> 2. AccountTierStorage -> 3. Session lokal
+  Future<void> _refreshMembershipFromSupabase() async {
+    if (loggedInUser == null) return;
+    final email = _currentUserEmail;
+    final remoteIsPremium = await ApiService.fetchMembershipStatus(email);
+    if (!mounted || loggedInUser == null) return;
+
+    final localTier = AccountTierStorage.getAccountType(email);
+    AccountType resolved = accountType;
+
+    if (remoteIsPremium == true) {
+      resolved = AccountType.premium;
+      AccountTierStorage.saveAccountType(email, AccountType.premium);
+    } else if (localTier == AccountType.premium) {
+      // Pertahankan hasil simulasi upgrade lokal & sinkronkan ke Supabase
+      resolved = AccountType.premium;
+      ApiService.unlockPremium(email);
+    } else if (remoteIsPremium == false) {
+      resolved = AccountType.free;
+    }
+
+    if (resolved != accountType) {
+      setState(() {
+        accountType = resolved;
+      });
+      _saveSessionState();
+    }
   }
 
   @override
@@ -281,6 +314,35 @@ class _MainMobileShellState extends State<MainMobileShell>
       currentPage = _redirectAfterLogin;
     });
     _saveSessionState();
+    _refreshMembershipFromSupabase();
+  }
+
+  Future<void> _handleDeleteAccount() async {
+    final emailToDelete = _currentUserEmail;
+    await ApiService.deleteAccount(email: emailToDelete);
+    AccountTierStorage.removeAccountType(emailToDelete);
+    _clearSessionState();
+    if (!mounted) return;
+    setState(() {
+      loggedInUser = null;
+      loggedInEmail = null;
+      accountType = AccountType.free;
+      _capturedPayload = null;
+      _latestAnalysisResult = const AnalysisResultModel(
+        skinTone: 'Medium',
+        skinToneHex: 0xFF8C6258,
+        undertone: 'Warm',
+        undertoneHex: 0xFFDEC4A1,
+        personalColor: 'Warm Autumn',
+      );
+      selectedProduct = kCatalogProducts.first;
+      _redirectAfterLogin = 'beranda';
+      _pageBeforeRekomendasi = 'beranda';
+      _pageBeforeRiwayat = 'profil';
+      _pageBeforePremium = 'hasil';
+      bottomNavIndex = 0;
+      currentPage = 'login';
+    });
   }
 
   void _openPremiumPage() {
@@ -709,6 +771,7 @@ class _MainMobileShellState extends State<MainMobileShell>
           onOpenCaraKerja: () => navigateTo('carakerja'),
           onOpenPremiumPage: _openPremiumPage,
           onUnlockPremium: _performUpgradePremium,
+          onDeleteAccount: _handleDeleteAccount,
         );
       default:
         return BerandaPage(

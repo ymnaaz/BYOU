@@ -150,4 +150,17 @@ class AccountTierStorage {
       file.writeAsStringSync(jsonEncode(all), flush: true);
     } catch (_) {}
   }
+
+  static void removeAccountType(String email) {
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail.isEmpty) return;
+    final file = _getStorageFile();
+    if (file == null || !file.existsSync()) return;
+    try {
+      final all = _readAll();
+      if (all.remove(cleanEmail) != null) {
+        file.writeAsStringSync(jsonEncode(all), flush: true);
+      }
+    } catch (_) {}
+  }
 }

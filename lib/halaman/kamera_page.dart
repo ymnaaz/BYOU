@@ -1,9 +1,40 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../main.dart';
 import '../services/api_service.dart';
+import '../services/camera_image_helper.dart';
+
+enum CameraPermissionStatus {
+  unknown,
+  granted,
+  denied,
+  permanentlyDenied,
+  unavailable,
+}
+
+/// Menentukan indeks kamera tujuan saat pengguna menekan tombol switch (Depan <-> Belakang).
+/// Menghindari siklus antar beberapa lensa belakang (wide/ultrawide/telephoto) di HP modern.
+int findSwitchedCameraIndex(
+  List<CameraDescription> cameras,
+  int currentIndex,
+) {
+  if (cameras.length < 2) return currentIndex;
+  final current = cameras[currentIndex.clamp(0, cameras.length - 1)];
+  final targetDirection = current.lensDirection == CameraLensDirection.front
+      ? CameraLensDirection.back
+      : CameraLensDirection.front;
+
+  final oppositeIdx = cameras.indexWhere(
+    (c) => c.lensDirection == targetDirection,
+  );
+  if (oppositeIdx != -1) {
+    return oppositeIdx;
+  }
+  return (currentIndex + 1) % cameras.length;
+}
 
 class KameraCapturePayload {
   final String imagePath;
@@ -28,13 +59,19 @@ class KameraPage extends StatefulWidget {
   State<KameraPage> createState() => _KameraPageState();
 }
 
-class _KameraPageState extends State<KameraPage> {
+class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
+  static const MethodChannel _permissionChannel =
+      MethodChannel('cocokin/camera_permission');
+
   CameraController? _cameraController;
   List<CameraDescription> _cameras = [];
   int _selectedCameraIdx = 0;
   bool _isCameraInitialized = false;
   bool _isInitializingCamera = true;
   bool _isTakingPicture = false;
+  CameraPermissionStatus _permissionStatus = CameraPermissionStatus.unknown;
+  int _permissionDeniedCount = 0;
+  bool _openedSettings = false;
 
   bool _isPreviewStep = false;
   Uint8List? _selectedBytes;
@@ -44,28 +81,124 @@ class _KameraPageState extends State<KameraPage> {
   final TransformationController _transformController =
       TransformationController();
 
+  bool get _isCurrentCameraFront =>
+      _cameras.isNotEmpty &&
+      _selectedCameraIdx < _cameras.length &&
+      _cameras[_selectedCameraIdx].lensDirection == CameraLensDirection.front;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initLiveCamera();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _cameraController?.dispose();
     _transformController.dispose();
     super.dispose();
   }
 
-  Future<void> _initLiveCamera({int? cameraIndex}) async {
-    if (kIsWeb) {
-      setState(() => _isInitializingCamera = false);
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (kIsWeb) return;
+
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      if (!_isPreviewStep && _cameraController != null) {
+        final oldController = _cameraController;
+        _cameraController = null;
+        _isCameraInitialized = false;
+        oldController?.dispose();
+      }
       return;
     }
 
-    setState(() {
-      _isInitializingCamera = true;
-    });
+    if (state == AppLifecycleState.resumed) {
+      // Jangan memicu permission request loop otomatis jika izin sebelumnya ditolak.
+      // Cek status izin secara diam-diam terlebih dahulu via MethodChannel.
+      if (_openedSettings ||
+          _permissionStatus == CameraPermissionStatus.permanentlyDenied ||
+          _permissionStatus == CameraPermissionStatus.denied) {
+        _openedSettings = false;
+        _checkPermissionSilentlyAndResume();
+      } else if (!_isPreviewStep &&
+          _permissionStatus == CameraPermissionStatus.granted &&
+          !_isInitializingCamera &&
+          (_cameraController == null ||
+              !_cameraController!.value.isInitialized)) {
+        _initLiveCamera(cameraIndex: _selectedCameraIdx);
+      }
+    }
+  }
+
+  Future<bool?> _checkNativeCameraPermission() async {
+    if (kIsWeb) return null;
+    try {
+      final result = await _permissionChannel
+          .invokeMethod<bool>('checkCameraPermission');
+      return result;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _openAppSettings() async {
+    _openedSettings = true;
+    try {
+      final opened =
+          await _permissionChannel.invokeMethod<bool>('openAppSettings');
+      if (opened != true && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: CocokinColors.textDark,
+            content: Text(
+              'Buka Pengaturan HP > Aplikasi > Cocokin > Izin untuk mengaktifkan kamera.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: CocokinColors.textDark,
+            content: Text(
+              'Buka Pengaturan HP > Aplikasi > Cocokin > Izin untuk mengaktifkan kamera.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _checkPermissionSilentlyAndResume() async {
+    final granted = await _checkNativeCameraPermission();
+    if (!mounted) return;
+    if (granted == true) {
+      _permissionDeniedCount = 0;
+      await _initLiveCamera(cameraIndex: _selectedCameraIdx);
+    }
+  }
+
+  Future<void> _initLiveCamera({int? cameraIndex}) async {
+    if (kIsWeb) {
+      setState(() {
+        _isInitializingCamera = false;
+        _permissionStatus = CameraPermissionStatus.unavailable;
+      });
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _isInitializingCamera = true;
+      });
+    }
 
     try {
       if (_cameras.isEmpty) {
@@ -76,6 +209,7 @@ class _KameraPageState extends State<KameraPage> {
           setState(() {
             _isCameraInitialized = false;
             _isInitializingCamera = false;
+            _permissionStatus = CameraPermissionStatus.unavailable;
           });
         }
         return;
@@ -101,11 +235,42 @@ class _KameraPageState extends State<KameraPage> {
 
       _cameraController = controller;
       await controller.initialize();
+      try {
+        await controller.lockCaptureOrientation(DeviceOrientation.portraitUp);
+      } catch (_) {}
 
       if (mounted) {
         setState(() {
           _isCameraInitialized = true;
           _isInitializingCamera = false;
+          _permissionStatus = CameraPermissionStatus.granted;
+          _permissionDeniedCount = 0;
+        });
+      }
+    } on CameraException catch (e) {
+      if (!mounted) return;
+      final code = e.code.toLowerCase();
+      final isPermDenied = code.contains('cameraaccessdenied') ||
+          code.contains('permission') ||
+          code.contains('restricted');
+
+      if (isPermDenied) {
+        _permissionDeniedCount++;
+        final isPermanent = code.contains('withoutprompt') ||
+            code.contains('restricted') ||
+            _permissionDeniedCount >= 2;
+        setState(() {
+          _isCameraInitialized = false;
+          _isInitializingCamera = false;
+          _permissionStatus = isPermanent
+              ? CameraPermissionStatus.permanentlyDenied
+              : CameraPermissionStatus.denied;
+        });
+      } else {
+        setState(() {
+          _isCameraInitialized = false;
+          _isInitializingCamera = false;
+          _permissionStatus = CameraPermissionStatus.unavailable;
         });
       }
     } catch (_) {
@@ -113,14 +278,19 @@ class _KameraPageState extends State<KameraPage> {
         setState(() {
           _isCameraInitialized = false;
           _isInitializingCamera = false;
+          _permissionStatus = CameraPermissionStatus.unavailable;
         });
       }
     }
   }
 
   Future<void> _switchCamera() async {
-    if (_cameras.length < 2 || _isInitializingCamera) return;
-    await _initLiveCamera(cameraIndex: _selectedCameraIdx + 1);
+    if (_cameras.length < 2 || _isInitializingCamera || _isTakingPicture) {
+      return;
+    }
+    final nextIdx = findSwitchedCameraIndex(_cameras, _selectedCameraIdx);
+    if (nextIdx == _selectedCameraIdx) return;
+    await _initLiveCamera(cameraIndex: nextIdx);
   }
 
   Future<void> _captureFromLiveCamera() async {
@@ -132,14 +302,27 @@ class _KameraPageState extends State<KameraPage> {
         _cameraController!.value.isInitialized) {
       try {
         setState(() => _isTakingPicture = true);
+        final bool isFront = _isCurrentCameraFront;
         final XFile file = await _cameraController!.takePicture();
-        final bytes = await file.readAsBytes();
+        final rawBytes = await file.readAsBytes();
+
+        // Normalisasi orientasi & pastikan foto kamera depan tidak tersimpan dalam kondisi mirrored
+        final normalizedBytes =
+            await CameraImageHelper.normalizeCapturedPhotoBytes(
+          rawBytes,
+          flipHorizontal: isFront,
+        );
+        final savedPath = await CameraImageHelper.saveNormalizedPhotoFile(
+          file.path,
+          normalizedBytes,
+        );
+
         _transformController.value = Matrix4.identity();
         if (mounted) {
           setState(() {
-            _selectedPath = file.path;
-            _selectedBytes = bytes;
-            _selectedLabel = 'Foto Kamera';
+            _selectedPath = savedPath;
+            _selectedBytes = normalizedBytes;
+            _selectedLabel = isFront ? 'Foto Kamera Depan' : 'Foto Kamera Belakang';
             _isPreviewStep = true;
             _isTakingPicture = false;
           });
@@ -152,7 +335,16 @@ class _KameraPageState extends State<KameraPage> {
       }
     }
 
-    // Fallback jika live camera tidak tersedia di perangkat
+    // Fallback jika live camera tidak tersedia atau izin ditolak
+    if (_permissionStatus == CameraPermissionStatus.denied) {
+      await _initLiveCamera(cameraIndex: _selectedCameraIdx);
+      return;
+    }
+    if (_permissionStatus == CameraPermissionStatus.permanentlyDenied) {
+      await _openAppSettings();
+      return;
+    }
+
     await _pickFromGallery();
   }
 
@@ -353,6 +545,68 @@ class _KameraPageState extends State<KameraPage> {
                     strokeWidth: 2.5,
                   ),
                 )
+              else if (_permissionStatus == CameraPermissionStatus.denied ||
+                  _permissionStatus == CameraPermissionStatus.permanentlyDenied)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.no_photography_outlined,
+                          size: 38,
+                          color: CocokinColors.primaryMauve,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          _permissionStatus ==
+                                  CameraPermissionStatus.permanentlyDenied
+                              ? 'Izin kamera ditolak permanen.\nAktifkan izin kamera melalui Pengaturan HP, atau pilih foto dari Galeri.'
+                              : 'Izin kamera diperlukan untuk mengambil foto wajah secara langsung.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            height: 1.4,
+                            color: CocokinColors.textDark,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        ElevatedButton(
+                          onPressed: _permissionStatus ==
+                                  CameraPermissionStatus.permanentlyDenied
+                              ? _openAppSettings
+                              : () => _initLiveCamera(
+                                    cameraIndex: _selectedCameraIdx,
+                                  ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: CocokinColors.primaryMauve,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 10,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          child: Text(
+                            _permissionStatus ==
+                                    CameraPermissionStatus.permanentlyDenied
+                                ? 'Buka Pengaturan'
+                                : 'Izinkan Kamera',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
               else
                 const Center(
                   child: Padding(
@@ -369,27 +623,24 @@ class _KameraPageState extends State<KameraPage> {
                 ),
 
               // 2. Overlay Gelap Tipis di Luar Oval + Garis Panduan Kepala Oval
-              IgnorePointer(
-                child: CustomPaint(
-                  size: const Size(double.infinity, 360),
-                  painter: _OvalGuidePainter(isPreview: _isPreviewStep),
+              if (_isPreviewStep ||
+                  (_permissionStatus != CameraPermissionStatus.denied &&
+                      _permissionStatus !=
+                          CameraPermissionStatus.permanentlyDenied))
+                IgnorePointer(
+                  child: CustomPaint(
+                    size: const Size(double.infinity, 360),
+                    painter: _OvalGuidePainter(isPreview: _isPreviewStep),
+                  ),
                 ),
-              ),
 
-              // 3. Tombol Kecil di Kanan Atas (Ganti Kamera Depan/Belakang atau Reset Posisi Foto)
-              Positioned(
-                top: 12,
-                right: 12,
-                child: Row(
-                  children: [
-                    if (!_isPreviewStep && _cameras.length > 1)
-                      GestureDetector(
-                        onTap: _switchCamera,
-                        child: _buildSmallCamAction(
-                          Icons.cameraswitch_outlined,
-                        ),
-                      ),
-                    if (_isPreviewStep) ...[
+              // 3. Tombol Kecil di Kanan Atas (Hanya untuk Reset Posisi / Ulangi Foto saat Preview)
+              if (_isPreviewStep)
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: Row(
+                    children: [
                       GestureDetector(
                         onTap: () {
                           _transformController.value = Matrix4.identity();
@@ -404,36 +655,40 @@ class _KameraPageState extends State<KameraPage> {
                         child: _buildSmallCamAction(Icons.refresh_rounded),
                       ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
 
               // 4. Keterangan Panduan di Bawah Oval
-              Positioned(
-                bottom: 14,
-                child: IgnorePointer(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF4A332D).withValues(alpha: 0.75),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(
-                      _isPreviewStep
-                          ? 'Geser atau cubit foto untuk menyesuaikan posisi'
-                          : 'Arahkan wajah ke dalam garis oval',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
+              if (_isPreviewStep ||
+                  (_permissionStatus != CameraPermissionStatus.denied &&
+                      _permissionStatus !=
+                          CameraPermissionStatus.permanentlyDenied))
+                Positioned(
+                  bottom: 14,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color:
+                            const Color(0xFF4A332D).withValues(alpha: 0.75),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        _isPreviewStep
+                            ? 'Geser atau cubit foto untuk menyesuaikan posisi'
+                            : 'Arahkan wajah ke dalam garis oval',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ),

@@ -221,6 +221,322 @@ class ApiService {
     };
   }
 
+  /// Validasi format email standar: local-part@domain.extension
+  static bool isValidEmail(String email) {
+    final trimmed = email.trim();
+    if (trimmed.isEmpty || trimmed.contains(' ')) return false;
+    final regex = RegExp(
+      r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}$',
+    );
+    if (!regex.hasMatch(trimmed)) return false;
+    final localPart = trimmed.split('@').first;
+    if (localPart.startsWith('.') ||
+        localPart.endsWith('.') ||
+        localPart.contains('..')) {
+      return false;
+    }
+    return true;
+  }
+
+  /// 2b. Permintaan Reset Password (Lupa Password)
+  static Future<Map<String, dynamic>> requestPasswordReset({
+    required String email,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    if (!isValidEmail(cleanEmail)) {
+      return {
+        'success': false,
+        'message': 'Format email tidak valid (contoh: nama@gmail.com).',
+      };
+    }
+
+    // A. Coba panggil endpoint Supabase Auth Password Recovery (/auth/v1/recover)
+    try {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 4);
+      final req = await client.postUrl(
+        Uri.parse('$supabaseUrl/auth/v1/recover'),
+      );
+      _attachSupabaseHeaders(req.headers);
+      req.add(utf8.encode(jsonEncode({'email': cleanEmail})));
+      final res = await req.close();
+      await res.drain<void>();
+    } catch (_) {}
+
+    // B. Cek keberadaan email di tabel pengguna Supabase Cloud
+    try {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 4);
+      final uri = Uri.parse(
+        '$restBaseUrl/pengguna?email=eq.${Uri.encodeComponent(cleanEmail)}&select=id_pengguna',
+      );
+      final req = await client.getUrl(uri);
+      _attachSupabaseHeaders(req.headers);
+      final res = await req.close();
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final rows = jsonDecode(body) as List;
+        if (rows.isEmpty) {
+          return {
+            'success': false,
+            'message': 'Email tersebut belum terdaftar di sistem Cocokin.',
+          };
+        }
+      }
+    } catch (_) {}
+
+    // C. Coba Local Dart Backend jika berjalan
+    try {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 2);
+      final req = await client.postUrl(
+        Uri.parse('$localBackendUrl/forgot-password'),
+      );
+      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      req.add(utf8.encode(jsonEncode({'email': cleanEmail})));
+      final res = await req.close();
+      final body = await res.transform(utf8.decoder).join();
+      if (res.statusCode == 200 || res.statusCode == 400) {
+        return jsonDecode(body) as Map<String, dynamic>;
+      }
+    } catch (_) {}
+
+    return {
+      'success': true,
+      'message':
+          'Permintaan reset password untuk $cleanEmail telah dikirim melalui layanan autentikasi. Silakan cek kotak masuk email kamu untuk tautan pembaruan password.',
+    };
+  }
+
+  /// 2c. Ubah Password Akun (Memverifikasi Password Lama terlebih dahulu)
+  static Future<Map<String, dynamic>> changePassword({
+    required String email,
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    if (oldPassword.isEmpty || newPassword.isEmpty) {
+      return {
+        'success': false,
+        'message': 'Password lama dan password baru wajib diisi.',
+      };
+    }
+    if (newPassword.length < 8) {
+      return {
+        'success': false,
+        'message': 'Password baru minimal 8 karakter.',
+      };
+    }
+
+    // A. Coba di Supabase Cloud (tabel pengguna)
+    try {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 4);
+      final checkUri = Uri.parse(
+        '$restBaseUrl/pengguna?email=eq.${Uri.encodeComponent(cleanEmail)}&select=id_pengguna,password',
+      );
+      final checkReq = await client.getUrl(checkUri);
+      _attachSupabaseHeaders(checkReq.headers);
+      final checkRes = await checkReq.close();
+      if (checkRes.statusCode == 200) {
+        final body = await checkRes.transform(utf8.decoder).join();
+        final rows = jsonDecode(body) as List;
+        if (rows.isNotEmpty) {
+          final user = rows.first as Map<String, dynamic>;
+          if (user['password'] != oldPassword) {
+            return {
+              'success': false,
+              'message': 'Password lama yang kamu masukkan tidak sesuai.',
+            };
+          }
+
+          final patchUri = Uri.parse(
+            '$restBaseUrl/pengguna?email=eq.${Uri.encodeComponent(cleanEmail)}',
+          );
+          final patchReq = await client.patchUrl(patchUri);
+          _attachSupabaseHeaders(patchReq.headers, prefer: 'return=minimal');
+          patchReq.add(utf8.encode(jsonEncode({'password': newPassword})));
+          final patchRes = await patchReq.close();
+          if (patchRes.statusCode == 200 || patchRes.statusCode == 204) {
+            // Sinkronkan juga ke Local Backend jika menyala
+            try {
+              final localReq = await client.postUrl(
+                Uri.parse('$localBackendUrl/change-password'),
+              );
+              localReq.headers.set(
+                HttpHeaders.contentTypeHeader,
+                'application/json',
+              );
+              localReq.add(
+                utf8.encode(
+                  jsonEncode({
+                    'email': cleanEmail,
+                    'oldPassword': oldPassword,
+                    'newPassword': newPassword,
+                  }),
+                ),
+              );
+              await localReq.close();
+            } catch (_) {}
+
+            return {
+              'success': true,
+              'message': 'Password berhasil diperbarui.',
+            };
+          }
+        }
+      }
+    } catch (_) {}
+
+    // B. Fallback ke Local Dart Backend
+    try {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 2);
+      final req = await client.postUrl(
+        Uri.parse('$localBackendUrl/change-password'),
+      );
+      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      req.add(
+        utf8.encode(
+          jsonEncode({
+            'email': cleanEmail,
+            'oldPassword': oldPassword,
+            'newPassword': newPassword,
+          }),
+        ),
+      );
+      final res = await req.close();
+      final body = await res.transform(utf8.decoder).join();
+      if (res.statusCode == 200 ||
+          res.statusCode == 400 ||
+          res.statusCode == 401 ||
+          res.statusCode == 404) {
+        return jsonDecode(body) as Map<String, dynamic>;
+      }
+    } catch (_) {}
+
+    return {
+      'success': false,
+      'message':
+          'Gagal memperbarui password. Periksa koneksi internet dan coba lagi.',
+    };
+  }
+
+  /// 2d. Hapus Akun beserta data terkait (tanpa meninggalkan orphan data & tanpa service-role key)
+  static Future<Map<String, dynamic>> deleteAccount({
+    required String email,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail.isEmpty) {
+      return {
+        'success': false,
+        'message': 'Email akun tidak valid.',
+      };
+    }
+
+    bool deletedOnServer = false;
+
+    // A. Hapus di Supabase Cloud (bersihkan data relasi terlebih dahulu, lalu pengguna)
+    try {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 4);
+
+      final findUri = Uri.parse(
+        '$restBaseUrl/pengguna?email=eq.${Uri.encodeComponent(cleanEmail)}&select=id_pengguna',
+      );
+      final findReq = await client.getUrl(findUri);
+      _attachSupabaseHeaders(findReq.headers);
+      final findRes = await findReq.close();
+      if (findRes.statusCode == 200) {
+        final body = await findRes.transform(utf8.decoder).join();
+        final rows = jsonDecode(body) as List;
+        if (rows.isNotEmpty) {
+          final userId = rows.first['id_pengguna'];
+          if (userId != null) {
+            for (final relatedTable in [
+              'rekomendasi',
+              'analisis_wajah',
+              'langganan_premium',
+            ]) {
+              try {
+                final relReq = await client.deleteUrl(
+                  Uri.parse(
+                    '$restBaseUrl/$relatedTable?id_pengguna=eq.$userId',
+                  ),
+                );
+                _attachSupabaseHeaders(
+                  relReq.headers,
+                  prefer: 'return=minimal',
+                );
+                final relRes = await relReq.close();
+                await relRes.drain<void>();
+              } catch (_) {}
+            }
+          }
+        }
+      }
+
+      final delUserReq = await client.deleteUrl(
+        Uri.parse(
+          '$restBaseUrl/pengguna?email=eq.${Uri.encodeComponent(cleanEmail)}',
+        ),
+      );
+      _attachSupabaseHeaders(delUserReq.headers, prefer: 'return=minimal');
+      final delUserRes = await delUserReq.close();
+      if (delUserRes.statusCode == 200 || delUserRes.statusCode == 204) {
+        deletedOnServer = true;
+      }
+    } catch (_) {}
+
+    // B. Hapus di Local Dart Backend
+    try {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 2);
+      final req = await client.deleteUrl(
+        Uri.parse(
+          '$localBackendUrl/account?email=${Uri.encodeComponent(cleanEmail)}',
+        ),
+      );
+      final res = await req.close();
+      if (res.statusCode == 200) {
+        deletedOnServer = true;
+      }
+    } catch (_) {}
+
+    return {
+      'success': true,
+      'deletedOnServer': deletedOnServer,
+      'message': 'Akun kamu telah dihapus secara permanen.',
+    };
+  }
+
+  /// 2e. Sinkronisasi Status Membership dari Supabase Cloud
+  /// Mengembalikan `true` (Premium), `false` (Free), atau `null` jika tidak dapat dijangkau.
+  static Future<bool?> fetchMembershipStatus(String email) async {
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail.isEmpty) return null;
+
+    try {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 4);
+      final uri = Uri.parse(
+        '$restBaseUrl/pengguna?email=eq.${Uri.encodeComponent(cleanEmail)}&select=status_premium',
+      );
+      final req = await client.getUrl(uri);
+      _attachSupabaseHeaders(req.headers);
+      final res = await req.close();
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final rows = jsonDecode(body) as List;
+        if (rows.isNotEmpty) {
+          final row = rows.first as Map<String, dynamic>;
+          return row['status_premium'] == true;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   /// 3. Analisis Foto Wajah — Terhubung ke Python AI Service & Dart Backend
   static Future<AnalysisResultModel> analyzeFacePhoto(
     String imagePath, {

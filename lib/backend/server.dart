@@ -73,6 +73,42 @@ Future<void> main() async {
       continue;
     }
 
+    // 3b. Endpoint Lupa Password
+    if (path == '/api/forgot-password' && method == 'POST') {
+      final body = await _readJsonBody(request);
+      final res = authController.handleForgotPassword(body);
+      await _sendJson(
+        request.response,
+        res['statusCode'] as int,
+        res['data'] as Map<String, dynamic>,
+      );
+      continue;
+    }
+
+    // 3c. Endpoint Ubah Password
+    if (path == '/api/change-password' && method == 'POST') {
+      final body = await _readJsonBody(request);
+      final res = authController.handleChangePassword(body);
+      await _sendJson(
+        request.response,
+        res['statusCode'] as int,
+        res['data'] as Map<String, dynamic>,
+      );
+      continue;
+    }
+
+    // 3d. Endpoint Hapus Akun
+    if (path == '/api/account' && method == 'DELETE') {
+      final emailParam = request.uri.queryParameters['email'];
+      final res = authController.handleDeleteAccount(emailParam);
+      await _sendJson(
+        request.response,
+        res['statusCode'] as int,
+        res['data'] as Map<String, dynamic>,
+      );
+      continue;
+    }
+
     // 4. Endpoint Proses Analisis Warna Kulit (FR-03, FR-04, FR-05)
     if (path == '/api/analyze' && method == 'POST') {
       final body = await _readJsonBody(request);

@@ -12,6 +12,7 @@ class ProfilPage extends StatefulWidget {
   final VoidCallback onOpenCaraKerja;
   final VoidCallback onUnlockPremium;
   final VoidCallback? onOpenPremiumPage;
+  final Future<void> Function()? onDeleteAccount;
 
   const ProfilPage({
     super.key,
@@ -24,6 +25,7 @@ class ProfilPage extends StatefulWidget {
     required this.onOpenCaraKerja,
     required this.onUnlockPremium,
     this.onOpenPremiumPage,
+    this.onDeleteAccount,
   });
 
   @override
@@ -118,6 +120,306 @@ class _ProfilPageState extends State<ProfilPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _showChangePasswordDialog() async {
+    final oldPassCtrl = TextEditingController();
+    final newPassCtrl = TextEditingController();
+    final confirmPassCtrl = TextEditingController();
+    bool obscureOld = true;
+    bool obscureNew = true;
+    bool obscureConfirm = true;
+    bool isSaving = false;
+    String? errorMsg;
+
+    final successMessage = await showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            Widget buildPassField({
+              required TextEditingController controller,
+              required String label,
+              required String hint,
+              required bool obscure,
+              required VoidCallback onToggle,
+            }) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: CocokinColors.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  TextField(
+                    controller: controller,
+                    obscureText: obscure,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: CocokinColors.textDark,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: hint,
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      suffixIcon: IconButton(
+                        onPressed: onToggle,
+                        icon: Icon(
+                          obscure
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          size: 18,
+                          color: CocokinColors.textMuted,
+                        ),
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
+
+            return AlertDialog(
+              backgroundColor: CocokinColors.bgMain,
+              title: const Text(
+                'Ubah Password',
+                style: TextStyle(
+                  fontFamily: 'Georgia',
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: CocokinColors.textDark,
+                ),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (errorMsg != null) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(8),
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFBEAEA),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          errorMsg!,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: Color(0xFF9E3A3A),
+                          ),
+                        ),
+                      ),
+                    ],
+                    buildPassField(
+                      controller: oldPassCtrl,
+                      label: 'Password Lama',
+                      hint: 'Masukkan password saat ini',
+                      obscure: obscureOld,
+                      onToggle: () =>
+                          setDialogState(() => obscureOld = !obscureOld),
+                    ),
+                    const SizedBox(height: 10),
+                    buildPassField(
+                      controller: newPassCtrl,
+                      label: 'Password Baru',
+                      hint: 'Minimal 8 karakter',
+                      obscure: obscureNew,
+                      onToggle: () =>
+                          setDialogState(() => obscureNew = !obscureNew),
+                    ),
+                    const SizedBox(height: 10),
+                    buildPassField(
+                      controller: confirmPassCtrl,
+                      label: 'Konfirmasi Password Baru',
+                      hint: 'Ulangi password baru',
+                      obscure: obscureConfirm,
+                      onToggle: () => setDialogState(
+                        () => obscureConfirm = !obscureConfirm,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSaving ? null : () => Navigator.pop(ctx),
+                  child: const Text(
+                    'Batal',
+                    style: TextStyle(color: CocokinColors.textMuted),
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          final oldPass = oldPassCtrl.text.trim();
+                          final newPass = newPassCtrl.text.trim();
+                          final confirmPass = confirmPassCtrl.text.trim();
+
+                          if (oldPass.isEmpty || newPass.isEmpty) {
+                            setDialogState(
+                              () => errorMsg =
+                                  'Password lama dan password baru wajib diisi.',
+                            );
+                            return;
+                          }
+                          if (newPass.length < 8) {
+                            setDialogState(
+                              () => errorMsg =
+                                  'Password baru minimal 8 karakter.',
+                            );
+                            return;
+                          }
+                          if (newPass != confirmPass) {
+                            setDialogState(
+                              () => errorMsg =
+                                  'Password baru dan konfirmasi tidak cocok.',
+                            );
+                            return;
+                          }
+
+                          setDialogState(() {
+                            errorMsg = null;
+                            isSaving = true;
+                          });
+
+                          final res = await ApiService.changePassword(
+                            email: widget.userEmail ?? '',
+                            oldPassword: oldPass,
+                            newPassword: newPass,
+                          );
+
+                          if (!ctx.mounted) return;
+                          if (res['success'] == true) {
+                            Navigator.pop(
+                              ctx,
+                              res['message'] as String? ??
+                                  'Password berhasil diperbarui.',
+                            );
+                          } else {
+                            setDialogState(() {
+                              isSaving = false;
+                              errorMsg = res['message'] as String? ??
+                                  'Gagal memperbarui password.';
+                            });
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: CocokinColors.primaryMauve,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: Text(isSaving ? 'Menyimpan...' : 'Simpan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (successMessage != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: CocokinColors.textDark,
+          content: Text(
+            successMessage,
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _showDeleteAccountConfirmDialog() async {
+    bool isDeleting = false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              backgroundColor: CocokinColors.bgMain,
+              title: const Text(
+                'Hapus Akun Permanen?',
+                style: TextStyle(
+                  fontFamily: 'Georgia',
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF9E3A3A),
+                ),
+              ),
+              content: const Text(
+                'Tindakan ini bersifat permanen dan tidak dapat dibatalkan. Akun, status membership, serta seluruh riwayat hasil analisis kamu akan dihapus.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: CocokinColors.textBody,
+                  height: 1.45,
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed:
+                      isDeleting ? null : () => Navigator.pop(ctx, false),
+                  child: const Text(
+                    'Batal',
+                    style: TextStyle(
+                      color: CocokinColors.textDark,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: isDeleting
+                      ? null
+                      : () async {
+                          setDialogState(() => isDeleting = true);
+                          if (widget.onDeleteAccount != null) {
+                            await widget.onDeleteAccount!();
+                          }
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx, true);
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF9E3A3A),
+                    foregroundColor: Colors.white,
+                  ),
+                  child: Text(
+                    isDeleting ? 'Menghapus...' : 'Ya, Hapus Akun',
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (confirmed == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: CocokinColors.textDark,
+          content: Text(
+            'Akun kamu telah dihapus secara permanen.',
+            style: TextStyle(fontSize: 12),
+          ),
+        ),
+      );
+    }
   }
 
   void _showPremiumSheet() {
@@ -490,13 +792,20 @@ class _ProfilPageState extends State<ProfilPage> {
         ),
 
         if (isLoggedIn) ...[
+          const SizedBox(height: 8),
+          _buildMenuTile(
+            icon: Icons.lock_reset_rounded,
+            title: 'Ubah Password',
+            subtitle: 'Perbarui kata sandi akunmu',
+            onTap: _showChangePasswordDialog,
+          ),
           const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
             child: OutlinedButton(
               onPressed: widget.onLogout,
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF9E3A3A),
+                foregroundColor: CocokinColors.textDark,
                 side: const BorderSide(color: CocokinColors.borderCard),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
@@ -505,6 +814,25 @@ class _ProfilPageState extends State<ProfilPage> {
               ),
               child: const Text(
                 'Keluar Akun',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: _showDeleteAccountConfirmDialog,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF9E3A3A),
+                side: const BorderSide(color: Color(0xFFE6B8B8)),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: const Text(
+                'Hapus Akun',
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
               ),
             ),

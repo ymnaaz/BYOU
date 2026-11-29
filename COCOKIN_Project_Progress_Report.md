@@ -1,11 +1,11 @@
 # COCOKIN — Project Progress & Remaining Work Report
 
 **Repository:** `ymnaaz/COCOKIN`  
-**Branch:** `main`  
+**Branch:** `main` (Commit `2492618`)  
 **Check date:** 30 November 2026  
 **Scope:** Flutter mobile application
 
-> This report is based on the current source visible in the public `main` branch. It separates features that are implemented in code from features that still require implementation or functional/security verification.
+> This report reflects the current source on `main` (up to commit `2492618`), verified with `flutter analyze` (`No issues found!`), `flutter test` (`47` tests passed), and physical Android device testing (`24040RN64Y`).
 
 ---
 
@@ -14,29 +14,35 @@
 | Area | Status |
 |---|---|
 | Flutter app shell & navigation | DONE |
-| Session/page persistence | DONE |
+| Session/page persistence (`AppStorageHelper`) | DONE |
 | Android Back handling | DONE |
+| Beranda latest analysis card & clean AppBar | DONE |
 | Premium Free/Premium | DONE |
 | Email validation | DONE |
+| Password hashing (salted + legacy auto-upgrade) | DONE (LOCAL/CLIENT HASH) |
+| Profile settings (name, email, camera/gallery photo) | DONE |
 | Forgot Password | IMPLEMENTED / VERIFY |
-| Change Password | IMPLEMENTED / SECURITY REVIEW |
-| Delete Account | IMPLEMENTED / SECURITY REVIEW |
-| Membership Supabase refresh | IMPLEMENTED / VERIFY |
-| Analysis auto-save | PARTIAL |
-| One analysis = one history record | NOT DONE |
-| Analysis photo persistence | NOT DONE |
-| History detail/session | NOT DONE |
-| Historical recommendations | NOT DONE |
-| Product catalog without analysis | NOT DONE |
-| Personalized product state separation | NOT DONE |
-| Product scoring +3/+2/+2 | NOT DONE |
-| Best matching shade ranking | NOT DONE |
-| External marketplace opening | NOT DONE |
-| Camera switch cleanup | NEEDS FIX / VERIFY |
-| Front camera non-mirrored image | NEEDS FIX / VERIFY |
-| Camera permission handling | NEEDS FIX |
-| Loading auto-transition | NOT DONE |
-| AI/technical copy cleanup | NOT DONE |
+| Change Password | DONE / RLS REVIEW |
+| Delete Account | DONE / RLS REVIEW |
+| Membership Supabase refresh (server-first priority) | DONE |
+| Analysis auto-save & `analysis_id` | DONE |
+| One analysis = one history record (idempotency) | DONE |
+| Analysis photo persistence & display on Result | DONE |
+| History detail/session (`DetailRiwayatPage`) | DONE |
+| Delete history & switch active analysis result | DONE |
+| Historical recommendations (`analysis_recommendations` refs) | DONE |
+| Product catalog without analysis (State A) | DONE |
+| Personalized product state separation (State B) | DONE |
+| Product scoring +3/+2/+2 | DONE |
+| Best matching shade ranking | DONE |
+| External marketplace opening (Shopee / Tokopedia) | DONE |
+| Camera switch cleanup | DONE |
+| Front camera non-mirrored image | DONE |
+| Camera permission handling (`shouldShowCameraRationale`) | DONE |
+| Loading auto-transition | DONE |
+| AI/technical copy cleanup | DONE |
+| Legacy duplicate page cleanup | DONE |
+| External AI model & Midtrans (`origin/pembayaran`) | SEPARATE / PENDING MERGE |
 | Large UI redesign | NOT REQUIRED |
 
 ---
@@ -137,7 +143,7 @@ Important: the application still relies heavily on the custom `pengguna` table. 
 
 ---
 
-## 3.3 Change Password
+## 3.3 Change Password & Password Security
 
 Profile contains an `Ubah Password` dialog with:
 
@@ -145,481 +151,102 @@ Profile contains an `Ubah Password` dialog with:
 - new password
 - confirmation
 - minimum 8-character validation
+- validation rejecting `newPassword == oldPassword`
 - API request
 
-**Status: IMPLEMENTED — SECURITY REVIEW REQUIRED**
+**Status: DONE (CLIENT/BACKEND SALTED HASH) — SUPABASE RLS REVIEW RECOMMENDED**
 
-Current code directly reads/comparisons the `password` field in the `pengguna` table and updates that field.
-
-Therefore password handling is currently a major security concern.
-
-This should not yet be considered production-secure.
+`PasswordSecurityHelper` now hashes passwords with per-password random salt (`ckhash_v1$...`) and constant-time verification across both `AuthController` and `ApiService`, while auto-migrating legacy plaintext passwords upon login. Note: Supabase REST requests still use the custom `pengguna` table with `anon` key, so Supabase Row-Level Security (RLS) or server-side Edge Functions should be reviewed before production deployment.
 
 ---
 
-## 3.4 Delete Account
+## 3.4 Delete Account & Profile Management
 
 Profile contains:
 
-`Hapus Akun`
+- `Pengaturan Profil` (edit name, email/account, and profile photo via Camera or Gallery, with local persistence & email migration)
+- `Hapus Akun` with a confirmation dialog that surfaces server errors if deletion fails instead of silently clearing local state.
 
-with a confirmation dialog.
-
-The current flow attempts to remove related records and then remove the user record, followed by clearing local session/account-tier state.
-
-**Status: IMPLEMENTED — SECURITY & DATABASE VERIFICATION REQUIRED**
-
-Need to verify:
-
-- authorization
-- user cannot delete another account
-- all related records are handled
-- no orphan data remains
-- deleted account cannot log in
-- local session is cleared
-- local Premium status is cleared
+**Status: DONE — RLS VERIFICATION RECOMMENDED**
 
 ---
 
 ## 3.5 Membership Synchronization
 
-The application now has a Supabase membership refresh mechanism using `status_premium`.
+The application has a Supabase membership refresh mechanism using `status_premium` with deterministic priority (`resolveMembershipAccountType`):
 
-The login flow calls membership refresh after successful authentication.
-
-Priority should remain:
-
-1. Supabase/server status
-2. local account-tier storage
+1. Supabase/server status (always wins when reachable)
+2. local account-tier storage (offline fallback)
 3. local session
 
-**Status: IMPLEMENTED — NEEDS VERIFICATION**
+**Status: DONE**
 
 ---
 
 # 4. Analysis History
 
-This is currently the biggest unfinished functional area.
+**Status: DONE**
 
-## 4.1 Auto-Save
+Implemented in `AnalysisHistoryStore`, `AnalysisController`, `ApiService`, `LoadingPage`, `HasilPage`, `RiwayatPage`, and `DetailRiwayatPage`:
 
-`AnalysisController.handleAnalyzePhoto()` already automatically creates a history record after analysis.
-
-Current record contains information such as:
-
-- generated ID
-- user email
-- date
-- Skin Tone
-- Undertone
-- Personal Color
-- summary
-- confidence
-- palette
-- metrics
-- source
-
-**Status: PARTIAL — AUTO-SAVE EXISTS**
+- Unique `analysis_id` (`anl_<micros>_<hex>`) generated once per capture session and passed through Camera → Loading → Analysis → Save → Result → History.
+- Idempotent auto-save (`1 analysis_id = 1 history record`) in local store, Dart backend, and Supabase.
+- Per-user history isolation (no cross-user leakage when user has 0 records).
+- Delete history session with confirmation dialog (and automatic fallback to the next newest session if the active one is deleted).
+- Ability to switch/use any history session (or 1-tap "Gunakan Hasil Analisis Terbaru") as the active analysis for product matching.
 
 ---
 
-## 4.2 Unique `analysis_id`
+# 5. Analysis Photo History & Result Photo
 
-Current history ID is generated from the current timestamp.
+**Status: DONE**
 
-It is not yet a proper analysis-session identifier passed consistently through the entire analysis flow.
-
-**Status: NOT DONE**
-
-Required:
-
-```text
-analysis_id
-```
-
-generated once for one analysis session.
-
-Flow:
-
-```text
-Camera
-↓
-Loading
-↓
-Analysis
-↓
-Save
-↓
-Result
-↓
-History
-```
-
-All of these should refer to the same `analysis_id`.
-
----
-
-## 4.3 Duplicate Prevention
-
-Current backend inserts the history record directly.
-
-There is no confirmed idempotency mechanism guaranteeing:
-
-```text
-1 analysis_id = 1 history record
-```
-
-Required:
-
-- save once → 1 record
-- save twice → 1 record
-- save 10 times → 1 record
-
-Protection should exist as much as practical in:
-
-- client/UI
-- service/backend
-- database
-
-**Status: NOT DONE**
-
----
-
-# 5. Analysis Photo History
-
-The desired behavior is:
-
-```text
-Take photo
-↓
-Analyze
-↓
-Upload photo to Supabase Storage
-↓
-Save photo reference in history
-↓
-User can reopen the old analysis later
-```
-
-Recommended conceptual storage:
-
-```text
-analysis-images/
-    {user_id}/
-        {analysis_id}.jpg
-```
-
-The database should store:
-
-`photo_url`
-
-rather than the binary image itself.
-
-**Status: NOT DONE**
+- Analyzed photos are persisted locally (`analysis-images/{user}/{analysis_id}.jpg`) and uploaded to Supabase Storage (`uploadAnalysisPhoto`) when available.
+- `HasilPage` now displays the analyzed face photo directly above the Skin Tone & Undertone cards.
 
 ---
 
 # 6. History Detail
 
-Current `RiwayatPage` can fetch and display history cards containing information such as date, Skin Tone, and Undertone.
+**Status: DONE**
 
-However, it is not yet a complete historical analysis-detail system.
-
-The current recommendation button navigates to the general recommendation page rather than opening a specific historical analysis session.
-
-**Status: NOT DONE**
-
-Desired:
-
-```text
-Riwayat
-↓
-Pilih analisis 30 Nov
-↓
-Detail Riwayat
-├── Foto saat analisis
-├── Skin Tone
-├── Undertone
-├── Personal Color
-└── Rekomendasi saat itu
-```
+`RiwayatPage` opens `DetailRiwayatPage` showing the session's photo, timestamp, `analysis_id`, Skin Tone, Undertone, Personal Color (respecting Free/Premium), and saved product/shade recommendations for that session.
 
 ---
 
 # 7. Historical Recommendations
 
-Each analysis session should preserve which product/shade was recommended at that time.
+**Status: DONE**
 
-Recommended conceptual relation:
-
-```text
-analysis_history
-    analysis_id
-    user_id
-    photo_url
-    skin_tone
-    undertone
-    personal_color
-    created_at
-
-analysis_recommendations
-    id
-    analysis_id
-    product_id
-    shade_id
-    ranking
-    score
-```
-
-Do not duplicate all product information inside every history record.
-
-Use product/shade IDs as references.
-
-**Status: NOT DONE**
+Each `AnalysisHistorySession` stores `AnalysisRecommendationRef` items (`productId`, `shadeName`, `shadeHex`, `ranking`, `score`) without duplicating the full catalog.
 
 ---
 
-# 8. Product Catalog
+# 8. Product Catalog & State A/B Matching
 
-The application already has a product catalog foundation and a `ProductModel` containing:
+**Status: DONE**
 
-- product ID
-- name
-- brand
-- selected shade
-- price
-- category
-- description
-- match explanation
-- all shades
-- Shopee URL
-- Tokopedia URL
+Implemented in `ProductMatchingHelper`, `RekomendasiPage`, `DetailProdukPage`, and `MainMobileShell`:
 
-There is also a backend product fetch.
-
-However, the final catalog behavior still needs correction.
-
-**Status: PARTIAL**
+- **State A (`_latestAnalysisResult == null`)**:
+  - Users can browse the general product catalog without logging in or running an analysis first.
+  - Personal claims (`Cocok untuk:...`, `Rekomendasi untukmu`, `whyMatch`) are hidden when no analysis exists.
+- **State B (`_latestAnalysisResult != null`)**:
+  - Deterministic scoring (`Personal Color = +3`, `Undertone = +2`, `Skin Tone = +2`) evaluates all shades per parent product.
+  - Each parent product appears once, displaying its highest-scoring shade as the primary shade, sorted descending by match score.
+  - Automatically re-ranks when a new AI analysis completes or when switching active history sessions.
+- **External Marketplace Links (`Shopee` & `Tokopedia`)**:
+  - `DetailProdukPage` opens external URLs directly via Android `Intent.ACTION_VIEW` (`cocokin/external_url` MethodChannel) and `<queries>` manifest declarations.
 
 ---
 
-# 9. Product State A — No Analysis
+# 9. Camera, Loading, & UI Polish
 
-Required:
+**Status: DONE**
 
-```text
-Produk
-↓
-General catalog
-```
-
-A user who has never analyzed must still be able to browse:
-
-- product
-- brand
-- category
-- price
-- shades
-- product detail
-- marketplace link
-
-But must NOT see personal claims such as:
-
-- `Cocok untuk Warm Autumn`
-- `Sesuai dengan undertone kamu`
-- `Rekomendasi untuk kulitmu`
-
-### Current problem
-
-`main.dart` still initializes the latest analysis with a default result:
-
-- Medium
-- Warm
-- Warm Autumn
-
-Therefore the app does not yet have a true:
-
-```text
-latestAnalysis = null
-```
-
-state.
-
-**Status: NOT DONE**
-
----
-
-# 10. Product State B — Already Analyzed
-
-After a real analysis exists, the product catalog should show personalized matching.
-
-Example:
-
-```text
-Skin Tone: Medium
-Undertone: Warm
-Personal Color: Warm Autumn
-```
-
-Then products can show:
-
-`Rekomendasi untukmu`
-
-and identify the best matching shade.
-
-**Status: PARTIAL / NOT FINAL**
-
----
-
-# 11. Product Matching
-
-Target deterministic scoring:
-
-```text
-Personal Color = +3
-Undertone      = +2
-Skin Tone      = +2
-```
-
-Example:
-
-```text
-Product A / Shade 120 = 7
-Product B / Shade 23N = 5
-Product C / Shade 02  = 2
-```
-
-The product should appear only once in the catalog.
-
-The highest-scoring matching shade should become the main shade for the product card.
-
-**Status: NOT DONE**
-
-No need to introduce unnecessary machine-learning complexity here.
-
----
-
-# 12. Product Detail & Shades
-
-Current product detail already supports selecting different shades from `allShades`.
-
-**Status: PARTIAL — SHADE SELECTION EXISTS**
-
-Still needed:
-
-- real shade image support
-- matching status based on actual analysis
-- no personal matching claims if no analysis exists
-- historical recommendation should preserve the relevant product/shade reference
-
----
-
-# 13. Marketplace Links
-
-Current Shopee/Tokopedia buttons exist.
-
-However, the current implementation displays a SnackBar containing the URL rather than actually opening the external link.
-
-**Status: NOT DONE**
-
-Required:
-
-```text
-Tap Shopee
-↓
-Open Shopee URL externally
-```
-
-and similarly for Tokopedia.
-
----
-
-# 14. Camera
-
-## Camera Switch
-
-The audit identified duplicate switch-camera controls.
-
-**Status: NEEDS FIX / VERIFY**
-
-Keep only one switch-camera control.
-
----
-
-## Front Camera Mirroring
-
-The final analysis photo must not be horizontally mirrored.
-
-**Status: NEEDS FIX / VERIFY**
-
-Must be tested on the physical Android device.
-
----
-
-## Camera Permission
-
-Permission handling needs explicit states for:
-
-- granted
-- denied
-- permanently denied
-
-Avoid repeated permission request loops.
-
-**Status: NEEDS FIX**
-
----
-
-# 15. Loading Analysis
-
-Current LoadingPage still contains:
-
-- `COCOKIN AI COLOR ANALYSIS`
-- CIE-Lab terminology
-- ITA terminology
-- RGB/HSV/CIE-Lab copy
-- `Yang akan kamu dapatkan`
-- `Lihat hasil analisis`
-
-The analysis finishes, but the user still has to press a button to continue.
-
-**Status: NOT DONE**
-
-Desired:
-
-```text
-Camera
-↓
-Loading
-↓
-Analysis finishes
-↓
-Automatically open Result
-```
-
-No additional `Lihat hasil` button after completion.
-
----
-
-# 16. UI / Copywriting Cleanup
-
-The application should feel like a clean beauty/personal-color app, not an AI demo.
-
-Technical user-facing copy still exists, for example:
-
-- `COCOKIN AI COLOR ANALYSIS`
-- `CIE-L*a*b*`
-- `ITA`
-- `RGB, HSV, CIE-Lab`
-- model confidence terminology
-
-**Status: NOT DONE**
-
-Processing can remain technical internally.
-
-User-facing copy should be simplified, e.g.:
-
-`Menganalisis warna kulitmu...`
+- **Camera**: Single switch control, non-mirrored front camera normalization, and `shouldShowCameraRationale` native permission handling in `MainActivity.kt` + `KameraPage`.
+- **Loading**: Auto-transitions directly to `HasilPage` upon completion without extra buttons or `Yang akan kamu dapatkan` blocks.
+- **UI Copywriting & Beranda**: Technical/AI-demo terms (`CIE-L*a*b*`, `ITA`, `RGB/HSV`, `model AI`) removed from user-facing screens; Beranda displays the latest analysis card below `Cara Kerja Cocokin`; 7 unused legacy page files removed.
 
 ---
 
@@ -627,206 +254,72 @@ User-facing copy should be simplified, e.g.:
 
 ## STEP 2 — Account & Authentication
 
-### Implemented
-
 - [x] Email validation
 - [x] Forgot Password UI
 - [x] Change Password UI
-- [x] Delete Account UI
-- [x] Membership refresh mechanism
-
-### Still required
-
-- [ ] Forgot Password end-to-end test
-- [ ] Change Password end-to-end test
-- [ ] Password storage/security review
-- [ ] Delete Account authorization review
-- [ ] Foreign-key/dependency verification
-- [ ] Membership refresh after app restart
-- [ ] Ensure no service-role secret is exposed to Flutter
+- [x] Delete Account UI & error surfacing
+- [x] Salted password hashing + legacy auto-migration (`PasswordSecurityHelper`)
+- [x] Profile management (name, email, camera/gallery profile photo)
+- [x] Membership refresh mechanism (server-first priority)
+- [ ] Full Supabase Auth / RLS migration for production (currently uses custom `pengguna` table with `anon` key)
 
 ---
 
 ## STEP 3 — Analysis History
 
-- [ ] Generate unique `analysis_id`
-- [ ] Pass `analysis_id` through analysis flow
-- [ ] Auto-save exactly once
-- [ ] Duplicate/idempotency protection
-- [ ] Save analysis photo to Supabase Storage
-- [ ] Save `photo_url`
-- [ ] Preserve analysis result snapshot
-- [ ] Save product/shade recommendation references
-- [ ] Build history detail
-- [ ] Reopen previous analysis
-- [ ] Show original photo
-- [ ] Show original result
-- [ ] Show recommendations belonging to that session
-- [ ] Keep old history unchanged when a new analysis is performed
+- [x] Generate unique `analysis_id`
+- [x] Pass `analysis_id` through analysis flow
+- [x] Auto-save exactly once
+- [x] Duplicate/idempotency protection (`1 analysis_id = 1 history record`)
+- [x] Save analysis photo (local `analysis-images/` + Supabase Storage upload)
+- [x] Display analyzed photo on `HasilPage`
+- [x] Preserve analysis result snapshot & product/shade recommendation references
+- [x] Build history detail (`DetailRiwayatPage`) & reopen previous analysis
+- [x] Delete history session & switch/use latest analysis result
 
 ---
 
 ## STEP 4 — Camera
 
-- [ ] Remove duplicate switch-camera control
-- [ ] Fix/verify front-camera mirroring
-- [ ] Normalize orientation
-- [ ] Handle denied permission
-- [ ] Handle permanently denied permission
-- [ ] Avoid permission loops
-- [ ] Test on physical Android
+- [x] Remove duplicate switch-camera control
+- [x] Fix/verify front-camera mirroring
+- [x] Normalize orientation
+- [x] Handle denied & permanently denied permission (`shouldShowCameraRationale`)
+- [x] Avoid permission loops
+- [x] Test on physical Android (`24040RN64Y`)
 
 ---
 
 ## STEP 5 — Product Catalog & Matching
 
-- [ ] Allow browsing without analysis
-- [ ] Remove dummy default analysis state
-- [ ] Use nullable analysis state
-- [ ] State A: no analysis → general catalog
-- [ ] State B: analyzed → personalized catalog
-- [ ] Implement +3/+2/+2 scoring
-- [ ] Select best matching shade
-- [ ] One card per parent product
-- [ ] Preserve shade selection
-- [ ] Remove personal claims when no analysis exists
-- [ ] Open marketplace URLs externally
-- [ ] Keep Free/Premium limits unchanged
-
-### Important
-
-Do NOT perform a large migration from the existing product/shade database to a new five-table schema unless a concrete technical requirement appears.
-
-The existing product/shade data should be preserved.
+- [x] Allow browsing without analysis
+- [x] Remove dummy default analysis state (`_latestAnalysisResult` nullable)
+- [x] State A: no analysis → general catalog without personal claims
+- [x] State B: analyzed → personalized catalog with `+3/+2/+2` scoring & best shade selection
+- [x] One card per parent product & preserve shade selection
+- [x] Open Shopee & Tokopedia URLs externally (`Intent.ACTION_VIEW`)
+- [x] Keep Free/Premium limits unchanged
 
 ---
 
 ## STEP 6 — Loading & UI Cleanup
 
-- [ ] Auto-transition from Loading to Result
-- [ ] Remove unnecessary result button
-- [ ] Remove `Yang akan kamu dapatkan`
-- [ ] Simplify technical copy
-- [ ] Reduce AI-like wording
-- [ ] Preserve existing visual identity
-- [ ] Avoid large redesign
+- [x] Auto-transition from Loading to Result
+- [x] Remove unnecessary result button & `Yang akan kamu dapatkan`
+- [x] Simplify technical/AI copywriting
+- [x] Display latest analysis card on Beranda (below Cara Kerja) & clean AppBar
+- [x] Remove unused legacy duplicate page files
 
 ---
 
-# 18. Important Architecture Findings
+# 18. Verification & Remaining External Scope
 
-## Authentication
-
-The current project uses a custom `pengguna` table and REST API rather than a clean Supabase Auth-only architecture.
-
-The current code directly reads and updates the `password` field in `pengguna`.
-
-This is the most important security concern found during the current source review.
-
-Authentication should not be considered production-ready until this is addressed or explicitly accepted as a project limitation.
-
----
-
-## Product Database
-
-Do not perform a large product database migration right now.
-
-Preserve the existing product/shade data.
-
-Implement matching and catalog behavior around the existing structure first.
-
----
-
-## History
-
-The final history concept should be:
-
-```text
-ANALYSIS SESSION
-├── photo
-├── analysis result
-└── recommendations
-```
-
-One session:
-
-```text
-1 analysis_id = 1 history session
-```
-
-A new analysis creates a new session and never overwrites an old one.
-
----
-
-# 19. Recommended Priority
-
-### Priority 1 — Analysis History
-
-Complete:
-
-```text
-Camera
-↓
-Analysis
-↓
-analysis_id
-↓
-Save photo
-↓
-Save result
-↓
-Save recommendations
-↓
-Result
-↓
-History
-↓
-Reopen previous analysis
-```
-
-### Priority 2 — Product State A/B + Matching
-
-Make the catalog work correctly with and without analysis.
-
-### Priority 3 — Camera
-
-Fix photo orientation, duplicate controls, and permission handling.
-
-### Priority 4 — Loading
-
-Make analysis transition directly to the result.
-
-### Priority 5 — Authentication Security
-
-Verify and improve password/account security.
-
-### Priority 6 — Final UI Cleanup
-
-Do this after functional flows are stable.
-
----
-
-# 20. Final Assessment
-
-COCOKIN is **not starting from zero**.
-
-The following foundations are already present:
-
-- Flutter mobile application
-- navigation
-- session persistence
-- Premium system
-- email validation
-- authentication UI
-- account settings UI
-- analysis flow
-- product catalog foundation
-- product detail/shade selection
-- history foundation
-
-The largest remaining functional gap is:
-
-> **A complete persistent Analysis History session system.**
-
-The next implementation target should therefore be **STEP 3 — Analysis History**, followed by Product State A/B and matching.
+- **Automated Verification (`2492618`)**:
+  - `flutter analyze`: `No issues found!`
+  - `flutter test`: `47` tests passed (`auth_account_step2_test.dart`, `analysis_history_step3_test.dart`, `camera_step4_test.dart`, `product_catalog_step5_test.dart`, `loading_ui_step6_test.dart`, `premium_feature_test.dart`, `widget_test.dart`)
+  - Physical Android device install & smoke verification: `24040RN64Y` (Android 16)
+- **Remaining Outside Current Scope / Future Work**:
+  - External Python AI detection model refinement (developed separately)
+  - Review & merge of `origin/pembayaran` (Midtrans sandbox payment gateway & edge functions)
+  - Supabase RLS / Auth hardening for production deployment
 

@@ -3,6 +3,7 @@ import '../main.dart';
 import '../models/product_model.dart';
 import '../services/api_service.dart';
 import '../services/premium_access_helper.dart';
+import '../services/product_matching_helper.dart';
 
 const List<Map<String, dynamic>> kCatalogProducts = [
   {
@@ -16,13 +17,30 @@ const List<Map<String, dynamic>> kCatalogProducts = [
     'category': 'Lip Product',
     'type': 'lip',
     'description':
-        'Lip cream bertekstur velvet lembut dengan warna terracotta hangat yang menyatu alami di bibir tanpa membuat kering.',
-    'whyMatch':
-        'Shade Warm Teracotta selaras dengan undertone Warm dan menonjolkan rona kulit Medium.',
+        'Lip cream bertekstur velvet lembut dengan warna kaya pigmen yang menyatu alami di bibir tanpa membuat kering.',
+    'whyMatch': '',
     'allShades': [
-      {'name': 'Warm Teracotta', 'hex': 0xFFB6634B},
-      {'name': 'Caramel Nude', 'hex': 0xFFC6846D},
-      {'name': 'Dusty Rose', 'hex': 0xFFB86B79},
+      {
+        'name': 'Warm Teracotta',
+        'hex': 0xFFB6634B,
+        'skinTone': 'Medium, Deep',
+        'undertone': 'Warm',
+        'personalColor': 'Warm Autumn',
+      },
+      {
+        'name': 'Caramel Nude',
+        'hex': 0xFFC6846D,
+        'skinTone': 'Light, Medium',
+        'undertone': 'Warm',
+        'personalColor': 'Warm Spring',
+      },
+      {
+        'name': 'Dusty Rose',
+        'hex': 0xFFB86B79,
+        'skinTone': 'Light, Medium',
+        'undertone': 'Cool',
+        'personalColor': 'Cool Summer, Cool Winter',
+      },
     ],
     'shopeeUrl': 'https://shopee.co.id/search?keyword=lip%20cream%20warm%20terracotta',
     'tokopediaUrl': 'https://www.tokopedia.com/search?st=product&q=lip%20cream%20terracotta',
@@ -38,12 +56,30 @@ const List<Map<String, dynamic>> kCatalogProducts = [
     'category': 'Blush',
     'type': 'blush',
     'description':
-        'Pressed powder blush dengan pigmen halus yang memberikan rona pipi hangat alami sepanjang hari.',
-    'whyMatch':
-        'Shade Peach Sun memberikan efek segar alami pada kulit Medium dengan undertone Warm.',
+        'Pressed powder blush dengan pigmen halus yang memberikan rona pipi alami sepanjang hari.',
+    'whyMatch': '',
     'allShades': [
-      {'name': 'Peach Sun', 'hex': 0xFFDE876B},
-      {'name': 'Soft Mauve', 'hex': 0xFFCFA0A8},
+      {
+        'name': 'Peach Sun',
+        'hex': 0xFFDE876B,
+        'skinTone': 'Light, Medium',
+        'undertone': 'Warm',
+        'personalColor': 'Warm Autumn, Warm Spring',
+      },
+      {
+        'name': 'Soft Mauve',
+        'hex': 0xFFCFA0A8,
+        'skinTone': 'Light, Medium',
+        'undertone': 'Cool',
+        'personalColor': 'Cool Summer',
+      },
+      {
+        'name': 'Plum Berry',
+        'hex': 0xFF9C3D61,
+        'skinTone': 'Medium, Deep',
+        'undertone': 'Cool',
+        'personalColor': 'Cool Winter',
+      },
     ],
     'shopeeUrl': 'https://shopee.co.id/search?keyword=blush%20peach%20sun',
     'tokopediaUrl': 'https://www.tokopedia.com/search?st=product&q=blush%20peach',
@@ -52,19 +88,37 @@ const List<Map<String, dynamic>> kCatalogProducts = [
     'id': 'prod-3',
     'name': 'Eye Shadow',
     'brand': 'Luxcrime',
-    'shade': 'Brown',
+    'shade': 'Brown Earth',
     'shadeHex': 0xFF8C624C,
     'price': 125000,
     'priceLabel': 'Rp125.000',
     'category': 'Eye Makeup',
     'type': 'eyeshadow',
     'description':
-        'Palet eyeshadow 9 warna dengan kombinasi matte dan shimmer bernuansa cokelat hangat dan champagne.',
-    'whyMatch':
-        'Nuansa earthy brown mempertegas kelopak mata tanpa terlihat berlebihan untuk tampilan harian.',
+        'Palet eyeshadow 9 warna dengan kombinasi matte dan shimmer berpigmen lembut untuk tampilan harian maupun acara.',
+    'whyMatch': '',
     'allShades': [
-      {'name': 'Brown Earth', 'hex': 0xFF8C624C},
-      {'name': 'Cool Taupe', 'hex': 0xFF8E7B82},
+      {
+        'name': 'Brown Earth',
+        'hex': 0xFF8C624C,
+        'skinTone': 'Medium, Deep',
+        'undertone': 'Warm',
+        'personalColor': 'Warm Autumn',
+      },
+      {
+        'name': 'Cool Taupe',
+        'hex': 0xFF8E7B82,
+        'skinTone': 'Light, Medium',
+        'undertone': 'Cool',
+        'personalColor': 'Cool Summer, Cool Winter',
+      },
+      {
+        'name': 'Honey Champagne',
+        'hex': 0xFFD9B282,
+        'skinTone': 'Light, Medium',
+        'undertone': 'Warm',
+        'personalColor': 'Warm Spring',
+      },
     ],
     'shopeeUrl': 'https://shopee.co.id/search?keyword=eyeshadow%20palette%20brown',
     'tokopediaUrl': 'https://www.tokopedia.com/search?st=product&q=eyeshadow%20palette%20brown',
@@ -80,12 +134,30 @@ const List<Map<String, dynamic>> kCatalogProducts = [
     'category': 'Complexion',
     'type': 'cushion',
     'description':
-        'Cushion ringan dengan coverage medium-to-full yang meratakan warna kulit tanpa membuat wajah terlihat abu-abu.',
-    'whyMatch':
-        'Rona dasar kuning hangat pada shade W02 Warm Sand menyatu pas dengan kulit Medium Warm.',
+        'Cushion ringan dengan coverage medium-to-full yang meratakan warna kulit secara natural.',
+    'whyMatch': '',
     'allShades': [
-      {'name': 'W02 Warm Sand', 'hex': 0xFFD9AF8B},
-      {'name': 'C01 Cool Ivory', 'hex': 0xFFECD1C2},
+      {
+        'name': 'W02 Warm Sand',
+        'hex': 0xFFD9AF8B,
+        'skinTone': 'Medium',
+        'undertone': 'Warm',
+        'personalColor': 'Warm Autumn, Warm Spring',
+      },
+      {
+        'name': 'C01 Cool Ivory',
+        'hex': 0xFFECD1C2,
+        'skinTone': 'Light',
+        'undertone': 'Cool',
+        'personalColor': 'Cool Summer',
+      },
+      {
+        'name': 'D03 Deep Cocoa',
+        'hex': 0xFF6B483B,
+        'skinTone': 'Deep',
+        'undertone': 'Cool',
+        'personalColor': 'Cool Winter',
+      },
     ],
     'shopeeUrl': 'https://shopee.co.id/search?keyword=cushion%20warm%20sand',
     'tokopediaUrl': 'https://www.tokopedia.com/search?st=product&q=cushion%20warm%20sand',
@@ -97,7 +169,9 @@ class RekomendasiPage extends StatefulWidget {
   final AccountType accountType;
   final ValueChanged<Map<String, dynamic>> onSelectProduct;
   final VoidCallback? onUpgradePremium;
+  final VoidCallback? onStartAnalysis;
   final ValueChanged<List<Map<String, dynamic>>>? onRankedProductsLoaded;
+  final List<Map<String, dynamic>>? initialCatalog;
 
   const RekomendasiPage({
     super.key,
@@ -105,7 +179,9 @@ class RekomendasiPage extends StatefulWidget {
     this.accountType = AccountType.free,
     required this.onSelectProduct,
     this.onUpgradePremium,
+    this.onStartAnalysis,
     this.onRankedProductsLoaded,
+    this.initialCatalog,
   });
 
   @override
@@ -115,7 +191,8 @@ class RekomendasiPage extends StatefulWidget {
 class _RekomendasiPageState extends State<RekomendasiPage> {
   String _selectedCat = 'Semua';
   String _selectedPriceRange = 'all';
-  List<Map<String, dynamic>> _products = kCatalogProducts;
+  late List<Map<String, dynamic>> _rawProducts;
+  late List<Map<String, dynamic>> _products;
 
   final List<String> _categories = [
     'Semua',
@@ -135,22 +212,68 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
   @override
   void initState() {
     super.initState();
-    _loadProductsFromBackend();
+    _rawProducts = widget.initialCatalog ?? kCatalogProducts;
+    _products = ProductMatchingHelper.evaluateCatalogProducts(
+      _rawProducts,
+      analysis: widget.analysisResult,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        widget.onRankedProductsLoaded?.call(_products);
+      }
+    });
+    if (widget.initialCatalog == null) {
+      _loadProductsFromBackend();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant RekomendasiPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldA = oldWidget.analysisResult;
+    final newA = widget.analysisResult;
+    final analysisChanged = (oldA == null) != (newA == null) ||
+        (oldA != null &&
+            newA != null &&
+            (oldA.analysisId != newA.analysisId ||
+                oldA.skinTone != newA.skinTone ||
+                oldA.undertone != newA.undertone ||
+                oldA.personalColor != newA.personalColor));
+
+    if (analysisChanged) {
+      _reEvaluateCatalog();
+    }
+  }
+
+  void _reEvaluateCatalog() {
+    final evaluated = ProductMatchingHelper.evaluateCatalogProducts(
+      _rawProducts,
+      analysis: widget.analysisResult,
+    );
+    setState(() => _products = evaluated);
+    widget.onRankedProductsLoaded?.call(evaluated);
   }
 
   Future<void> _loadProductsFromBackend() async {
+    // Ambil katalog penuh pada kategori terpilih agar scoring +3/+2/+2 dapat mengevaluasi
+    // semua produk & memilih shade terbaik untuk setiap produk induk.
     final fetched = await ApiService.fetchProducts(
       category: _selectedCat,
-      undertone: widget.analysisResult?.undertone,
     );
     if (mounted && fetched.isNotEmpty) {
-      setState(() => _products = fetched);
-      widget.onRankedProductsLoaded?.call(fetched);
+      _rawProducts = fetched;
+      final evaluated = ProductMatchingHelper.evaluateCatalogProducts(
+        _rawProducts,
+        analysis: widget.analysisResult,
+      );
+      setState(() => _products = evaluated);
+      widget.onRankedProductsLoaded?.call(evaluated);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final hasAnalysis = widget.analysisResult != null;
     final activeRange = _priceRanges.firstWhere(
       (r) => r['id'] == _selectedPriceRange,
       orElse: () => _priceRanges.first,
@@ -177,55 +300,111 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Badge Profil Kulit yang Dicocokkan (Menghubungkan Hasil Analisis AI dengan Produk)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: CocokinColors.bgSoftPink,
-            borderRadius: BorderRadius.circular(99),
-            border: Border.all(color: CocokinColors.borderCard),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: Color(
-                    widget.analysisResult?.skinToneHex ?? 0xFF8C6258,
+        // State A (belum ada analisis) vs State B (sudah ada analisis)
+        if (hasAnalysis)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: CocokinColors.bgSoftPink,
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: CocokinColors.borderCard),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: Color(widget.analysisResult!.skinToneHex),
+                    shape: BoxShape.circle,
                   ),
-                  shape: BoxShape.circle,
                 ),
-              ),
-              const SizedBox(width: 4),
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: Color(
-                    widget.analysisResult?.undertoneHex ?? 0xFFDEC4A1,
+                const SizedBox(width: 4),
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: Color(widget.analysisResult!.undertoneHex),
+                    shape: BoxShape.circle,
                   ),
-                  shape: BoxShape.circle,
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Cocok untuk: Kulit ${widget.analysisResult?.skinTone ?? 'Medium'} • ${widget.analysisResult?.undertone ?? 'Warm'} Undertone',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: CocokinColors.textDark,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    widget.accountType == AccountType.premium
+                        ? 'Cocok untuk: Kulit ${widget.analysisResult!.skinTone} • ${widget.analysisResult!.undertone} • ${widget.analysisResult!.personalColor}'
+                        : 'Cocok untuk: Kulit ${widget.analysisResult!.skinTone} • ${widget.analysisResult!.undertone} Undertone',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: CocokinColors.textDark,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
+          )
+        else
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: CocokinColors.borderCard),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.palette_outlined,
+                  size: 18,
+                  color: CocokinColors.primaryMauve,
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Menampilkan katalog umum. Lakukan analisis wajah untuk rekomendasi shade yang sesuai warna kulitmu.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: CocokinColors.textBody,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+                if (widget.onStartAnalysis != null) ...[
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: widget.onStartAnalysis,
+                    style: TextButton.styleFrom(
+                      foregroundColor: CocokinColors.primaryMauve,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      minimumSize: Size.zero,
+                    ),
+                    child: const Text(
+                      'Analisis',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-        ),
 
-        const Text(
-          'Temukan makeup produk\nyang cocok untukmu!',
-          style: TextStyle(
+        Text(
+          hasAnalysis
+              ? 'Temukan makeup produk\nyang cocok untukmu!'
+              : 'Katalog Produk\nMakeup COCOKIN',
+          style: const TextStyle(
             fontSize: 21,
             height: 1.25,
             fontWeight: FontWeight.w700,
@@ -233,13 +412,15 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
-          'Rekomendasi berdasarkan personal color dan budget kamu.',
-          style: TextStyle(fontSize: 12.5, color: CocokinColors.textBody),
+        Text(
+          hasAnalysis
+              ? 'Rekomendasi produk & shade berdasarkan hasil analisismu dan rentang harga.'
+              : 'Jelajahi koleksi produk makeup dan beragam pilihan shade yang tersedia.',
+          style: const TextStyle(fontSize: 12.5, color: CocokinColors.textBody),
         ),
         const SizedBox(height: 14),
 
-        // Pill Kategori sesuai Halaman 6 Figma
+        // Pill Kategori
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -248,7 +429,9 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
             return GestureDetector(
               onTap: () {
                 setState(() => _selectedCat = cat);
-                _loadProductsFromBackend();
+                if (widget.initialCatalog == null) {
+                  _loadProductsFromBackend();
+                }
               },
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -342,18 +525,18 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
         const Divider(color: CocokinColors.borderLight, height: 1),
         const SizedBox(height: 14),
 
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Pilihan untukmu',
-              style: TextStyle(
+              hasAnalysis ? 'Rekomendasi untukmu' : 'Daftar Produk',
+              style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: CocokinColors.textDark,
               ),
             ),
-            Text(
+            const Text(
               'Ketuk produk untuk detail',
               style: TextStyle(
                 fontSize: 11,
@@ -386,7 +569,9 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
                       _selectedCat = 'Semua';
                       _selectedPriceRange = 'all';
                     });
-                    _loadProductsFromBackend();
+                    if (widget.initialCatalog == null) {
+                      _loadProductsFromBackend();
+                    }
                   },
                   child: const Text('Reset Filter'),
                 ),
@@ -395,7 +580,7 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
           )
         else ...[
           for (final item in visibleProducts) ...[
-            _buildProductCard(item),
+            _buildProductCard(item, hasAnalysis: hasAnalysis),
             const SizedBox(height: 14),
           ],
           if (widget.accountType == AccountType.free && hiddenCount > 0)
@@ -420,7 +605,9 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          'Tersedia $hiddenCount rekomendasi produk lainnya',
+                          hasAnalysis
+                              ? 'Tersedia $hiddenCount rekomendasi produk lainnya'
+                              : 'Tersedia $hiddenCount produk lainnya di katalog',
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -432,7 +619,7 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Akun Free menampilkan maksimal 2 produk per kategori. Upgrade ke Premium untuk melihat seluruh rekomendasi produk.',
+                    'Akun Free menampilkan maksimal 2 produk per kategori. Upgrade ke Premium untuk melihat seluruh daftar produk.',
                     style: TextStyle(
                       fontSize: 11.5,
                       color: CocokinColors.textBody,
@@ -470,7 +657,13 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
     );
   }
 
-  Widget _buildProductCard(Map<String, dynamic> item) {
+  Widget _buildProductCard(
+    Map<String, dynamic> item, {
+    required bool hasAnalysis,
+  }) {
+    final shadeCount = (item['allShades'] as List? ?? const []).length;
+    final matchScore = (item['matchScore'] as num?)?.toInt();
+
     return GestureDetector(
       onTap: () => widget.onSelectProduct(item),
       child: Container(
@@ -498,14 +691,17 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  item['name'] as String,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1F1614),
+                Expanded(
+                  child: Text(
+                    item['name'] as String,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1F1614),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   item['brand'] as String,
                   style: const TextStyle(
@@ -516,10 +712,53 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 2),
-            Text(
-              item['shade'] as String,
-              style: const TextStyle(fontSize: 12, color: CocokinColors.textMuted),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: Color(
+                      (item['shadeHex'] as num?)?.toInt() ?? 0xFFB6634B,
+                    ),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: CocokinColors.borderCard),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    hasAnalysis
+                        ? 'Shade Terbaik: ${item['shade']}'
+                        : '${item['shade']} ($shadeCount pilihan shade)',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: CocokinColors.textMuted,
+                    ),
+                  ),
+                ),
+                if (hasAnalysis && matchScore != null && matchScore > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: CocokinColors.bgSoftPink,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      'Cocok • $matchScore/7',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: CocokinColors.primaryMauve,
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 8),
             Row(
@@ -534,7 +773,7 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
                   ),
                 ),
                 const Text(
-                  'Lihat Detail & Beli →',
+                  'Lihat Detail →',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,

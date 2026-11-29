@@ -6,6 +6,7 @@ import 'package:cocokin/backend/database_helper.dart';
 import 'package:cocokin/halaman/auth_page.dart';
 import 'package:cocokin/halaman/profil_page.dart';
 import 'package:cocokin/services/api_service.dart';
+import 'package:cocokin/services/password_security_helper.dart';
 import 'package:cocokin/services/premium_access_helper.dart';
 
 void main() {
@@ -159,6 +160,116 @@ void main() {
       expect(dbHelper.getHistory().length, 1);
       expect(dbHelper.getHistory().first['userEmail'], 'other@gmail.com');
     });
+
+    test('Register menyimpan password dalam bentuk hash salted (bukan plaintext) dan login menolak email belum terdaftar', () {
+      final unregistered = authController.handleLogin({
+        'email': 'belumdaftar@gmail.com',
+        'password': 'password123',
+      });
+      expect(unregistered['statusCode'], HttpStatus.unauthorized);
+      expect(dbHelper.getUsers(), isEmpty);
+
+      authController.handleRegister({
+        'name': 'Yume',
+        'email': 'yume@gmail.com',
+        'password': 'password123',
+      });
+      final stored = dbHelper.getUsers().first['password'] as String;
+      expect(stored, isNot('password123'));
+      expect(PasswordSecurityHelper.isHashed(stored), isTrue);
+      expect(PasswordSecurityHelper.verifyPassword('password123', stored), isTrue);
+      expect(PasswordSecurityHelper.verifyPassword('salah', stored), isFalse);
+    });
+
+    test('Akun legacy plaintext tetap bisa login dan otomatis di-upgrade ke hash salted', () {
+      dbHelper.updateTable('users', [
+        {
+          'id': 'usr-legacy',
+          'name': 'Legacy User',
+          'email': 'legacy@gmail.com',
+          'password': 'oldplaintextpassword',
+          'role': 'user',
+          'isPremium': false,
+        },
+      ]);
+
+      final res = authController.handleLogin({
+        'email': 'legacy@gmail.com',
+        'password': 'oldplaintextpassword',
+      });
+      expect(res['statusCode'], HttpStatus.ok);
+
+      final upgraded = dbHelper.getUsers().first['password'] as String;
+      expect(upgraded, isNot('oldplaintextpassword'));
+      expect(PasswordSecurityHelper.isHashed(upgraded), isTrue);
+      expect(
+        PasswordSecurityHelper.verifyPassword('oldplaintextpassword', upgraded),
+        isTrue,
+      );
+    });
+
+    test('Ubah Password menolak password baru yang sama dengan lama & Delete Account menolak email tidak ditemukan', () {
+      authController.handleRegister({
+        'name': 'Yume',
+        'email': 'yume@gmail.com',
+        'password': 'password123',
+      });
+
+      final samePass = authController.handleChangePassword({
+        'email': 'yume@gmail.com',
+        'oldPassword': 'password123',
+        'newPassword': 'password123',
+      });
+      expect(samePass['statusCode'], HttpStatus.badRequest);
+
+      final missingDel = authController.handleDeleteAccount('tidakada@gmail.com');
+      expect(missingDel['statusCode'], HttpStatus.notFound);
+    });
+  });
+
+  group('Bagian 1 — Keamanan Password & Prioritas Sinkronisasi Membership', () {
+    test('Hash password unik per panggilan (salted) dan verifikasi konsisten', () {
+      final h1 = PasswordSecurityHelper.hashPassword('Rahasia123');
+      final h2 = PasswordSecurityHelper.hashPassword('Rahasia123');
+      expect(h1, isNot(h2));
+      expect(PasswordSecurityHelper.verifyPassword('Rahasia123', h1), isTrue);
+      expect(PasswordSecurityHelper.verifyPassword('Rahasia123', h2), isTrue);
+      expect(PasswordSecurityHelper.verifyPassword('Rahasia124', h1), isFalse);
+      expect(PasswordSecurityHelper.needsRehash('plaintext'), isTrue);
+      expect(PasswordSecurityHelper.needsRehash(h1), isFalse);
+    });
+
+    test('Prioritas sinkronisasi membership: Supabase server menang atas cache lokal', () {
+      // Server menyatakan false -> tetap free meski cache lokal premium
+      expect(
+        resolveMembershipAccountType(
+          remoteIsPremium: false,
+          localTier: AccountType.premium,
+          currentSessionType: AccountType.premium,
+        ),
+        AccountType.free,
+      );
+
+      // Server menyatakan true -> premium meski cache lokal free
+      expect(
+        resolveMembershipAccountType(
+          remoteIsPremium: true,
+          localTier: AccountType.free,
+          currentSessionType: AccountType.free,
+        ),
+        AccountType.premium,
+      );
+
+      // Server tidak terjangkau (null) -> fallback ke cache lokal
+      expect(
+        resolveMembershipAccountType(
+          remoteIsPremium: null,
+          localTier: AccountType.premium,
+          currentSessionType: AccountType.free,
+        ),
+        AccountType.premium,
+      );
+    });
   });
 
   group('Step 2 Bagian C, D, E, G — Widget UI Tests (AuthPage & ProfilPage)', () {
@@ -255,6 +366,43 @@ void main() {
 
       expect(deleteCalled, isTrue);
       expect(AccountTierStorage.getAccountType(testEmail), AccountType.free);
+    });
+
+    testWidgets('ProfilPage menampilkan error di dialog jika Hapus Akun gagal di server', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ProfilPage(
+                userName: 'Yumna',
+                userEmail: 'gagal_hapus@cocokin.id',
+                isPremium: false,
+                onLogin: () {},
+                onLogout: () {},
+                onOpenRiwayat: () {},
+                onOpenCaraKerja: () {},
+                onUnlockPremium: () {},
+                onDeleteAccount: () async {
+                  throw Exception('Gagal menghapus akun di server.');
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.ensureVisible(find.text('Hapus Akun'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hapus Akun'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ya, Hapus Akun'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gagal menghapus akun di server.'), findsOneWidget);
+      expect(
+        find.text('Akun kamu telah dihapus secara permanen.'),
+        findsNothing,
+      );
     });
   });
 }

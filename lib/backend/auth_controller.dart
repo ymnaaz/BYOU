@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../services/password_security_helper.dart';
 import 'database_helper.dart';
 
 /// Controller Backend untuk Fitur Autentikasi Pengguna & Admin (FR-01 & FR-02)
@@ -50,51 +51,37 @@ class AuthController {
     }
 
     final users = dbHelper.getUsers();
-    final match = users.where((u) {
-      return (u['email'] as String? ?? '').toLowerCase() == email;
-    }).toList();
+    final idx = users.indexWhere(
+      (u) => (u['email'] as String? ?? '').toLowerCase() == email,
+    );
 
-    if (match.isNotEmpty) {
-      final user = match.first;
-      if (user['password'] != password) {
-        return {
-          'statusCode': HttpStatus.unauthorized,
-          'data': {
-            'success': false,
-            'message': 'Password yang dimasukkan salah.',
-          },
-        };
-      }
-
+    if (idx == -1) {
       return {
-        'statusCode': HttpStatus.ok,
+        'statusCode': HttpStatus.unauthorized,
         'data': {
-          'success': true,
-          'message': 'Berhasil masuk.',
-          'user': {
-            'id': user['id'],
-            'name': user['name'],
-            'email': user['email'],
-            'role': user['role'] ?? 'user',
-            'isPremium': user['isPremium'] ?? false,
-          },
+          'success': false,
+          'message': 'Email belum terdaftar. Silakan daftar terlebih dahulu.',
         },
       };
     }
 
-    // Jika akun belum ada di db.json pada mode prototipe, buat sesi otomatis
-    final isAdmin = email.contains('admin');
-    final newUser = {
-      'id': 'usr-${DateTime.now().millisecondsSinceEpoch}',
-      'name': isAdmin ? 'Admin Cocokin' : email.split('@').first,
-      'email': email,
-      'password': password,
-      'role': isAdmin ? 'admin' : 'user',
-      'isPremium': isAdmin,
-    };
+    final user = users[idx];
+    final storedPassword = user['password'] as String? ?? '';
+    if (!PasswordSecurityHelper.verifyPassword(password, storedPassword)) {
+      return {
+        'statusCode': HttpStatus.unauthorized,
+        'data': {
+          'success': false,
+          'message': 'Password yang dimasukkan salah.',
+        },
+      };
+    }
 
-    users.add(newUser);
-    dbHelper.updateTable('users', users);
+    // Auto-upgrade password legacy plaintext ke format hash salted
+    if (PasswordSecurityHelper.needsRehash(storedPassword)) {
+      users[idx]['password'] = PasswordSecurityHelper.hashPassword(password);
+      dbHelper.updateTable('users', users);
+    }
 
     return {
       'statusCode': HttpStatus.ok,
@@ -102,11 +89,11 @@ class AuthController {
         'success': true,
         'message': 'Berhasil masuk.',
         'user': {
-          'id': newUser['id'],
-          'name': newUser['name'],
-          'email': newUser['email'],
-          'role': newUser['role'],
-          'isPremium': newUser['isPremium'],
+          'id': user['id'],
+          'name': user['name'],
+          'email': user['email'],
+          'role': user['role'] ?? 'user',
+          'isPremium': user['isPremium'] ?? false,
         },
       },
     };
@@ -167,7 +154,7 @@ class AuthController {
       'id': 'usr-${DateTime.now().millisecondsSinceEpoch}',
       'name': name,
       'email': email,
-      'password': password,
+      'password': PasswordSecurityHelper.hashPassword(password),
       'role': email.contains('admin') ? 'admin' : 'user',
       'isPremium': false,
     };
@@ -266,7 +253,8 @@ class AuthController {
       };
     }
 
-    if (users[idx]['password'] != oldPassword) {
+    final storedPassword = users[idx]['password'] as String? ?? '';
+    if (!PasswordSecurityHelper.verifyPassword(oldPassword, storedPassword)) {
       return {
         'statusCode': HttpStatus.unauthorized,
         'data': {
@@ -276,7 +264,17 @@ class AuthController {
       };
     }
 
-    users[idx]['password'] = newPassword;
+    if (newPassword == oldPassword) {
+      return {
+        'statusCode': HttpStatus.badRequest,
+        'data': {
+          'success': false,
+          'message': 'Password baru tidak boleh sama dengan password lama.',
+        },
+      };
+    }
+
+    users[idx]['password'] = PasswordSecurityHelper.hashPassword(newPassword);
     dbHelper.updateTable('users', users);
 
     return {
@@ -301,6 +299,20 @@ class AuthController {
       };
     }
 
+    final users = dbHelper.getUsers();
+    final exists = users.any(
+      (u) => (u['email'] as String? ?? '').toLowerCase() == email,
+    );
+    if (!exists) {
+      return {
+        'statusCode': HttpStatus.notFound,
+        'data': {
+          'success': false,
+          'message': 'Akun tidak ditemukan.',
+        },
+      };
+    }
+
     // 1. Hapus data riwayat analisis milik user agar tidak meninggalkan data orphan
     final history = dbHelper.getHistory();
     history.removeWhere(
@@ -309,7 +321,6 @@ class AuthController {
     dbHelper.updateTable('analysis_history', history);
 
     // 2. Hapus akun user
-    final users = dbHelper.getUsers();
     users.removeWhere(
       (u) => (u['email'] as String? ?? '').toLowerCase() == email,
     );
@@ -320,6 +331,92 @@ class AuthController {
       'data': {
         'success': true,
         'message': 'Akun dan seluruh data terkait berhasil dihapus.',
+      },
+    };
+  }
+
+  /// PATCH /api/profile — Memperbarui nama dan/atau email akun pengguna
+  Map<String, dynamic> handleUpdateProfile(Map<String, dynamic> body) {
+    final currentEmail =
+        (body['currentEmail'] as String? ?? '').trim().toLowerCase();
+    final newName = (body['name'] as String? ?? '').trim();
+    final newEmail = (body['email'] as String? ?? '').trim().toLowerCase();
+
+    if (currentEmail.isEmpty || newName.isEmpty || newEmail.isEmpty) {
+      return {
+        'statusCode': HttpStatus.badRequest,
+        'data': {
+          'success': false,
+          'message': 'Nama dan email wajib diisi.',
+        },
+      };
+    }
+
+    if (!isValidEmail(newEmail)) {
+      return {
+        'statusCode': HttpStatus.badRequest,
+        'data': {
+          'success': false,
+          'message': 'Format email tidak valid (contoh: nama@gmail.com).',
+        },
+      };
+    }
+
+    final users = dbHelper.getUsers();
+    final idx = users.indexWhere(
+      (u) => (u['email'] as String? ?? '').toLowerCase() == currentEmail,
+    );
+    if (idx == -1) {
+      return {
+        'statusCode': HttpStatus.notFound,
+        'data': {
+          'success': false,
+          'message': 'Akun tidak ditemukan.',
+        },
+      };
+    }
+
+    if (newEmail != currentEmail) {
+      final emailTaken = users.any(
+        (u) => (u['email'] as String? ?? '').toLowerCase() == newEmail,
+      );
+      if (emailTaken) {
+        return {
+          'statusCode': HttpStatus.conflict,
+          'data': {
+            'success': false,
+            'message': 'Email baru sudah digunakan akun lain.',
+          },
+        };
+      }
+    }
+
+    users[idx]['name'] = newName;
+    users[idx]['email'] = newEmail;
+    dbHelper.updateTable('users', users);
+
+    if (newEmail != currentEmail) {
+      final history = dbHelper.getHistory();
+      for (final h in history) {
+        if ((h['userEmail'] as String? ?? '').toLowerCase() == currentEmail) {
+          h['userEmail'] = newEmail;
+        }
+      }
+      dbHelper.updateTable('analysis_history', history);
+    }
+
+    return {
+      'statusCode': HttpStatus.ok,
+      'data': {
+        'success': true,
+        'message': 'Profil berhasil diperbarui.',
+        'user': {
+          'id': users[idx]['id'],
+          'name': newName,
+          'email': newEmail,
+          'role': users[idx]['role'] ?? 'user',
+          'isPremium': users[idx]['isPremium'] ?? false,
+        },
       },
     };
   }

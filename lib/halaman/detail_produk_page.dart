@@ -1,10 +1,14 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../main.dart';
 import 'rekomendasi_page.dart';
 
 class DetailProdukPage extends StatefulWidget {
   final Map<String, dynamic> product;
   final bool isAccessAllowed;
+  final bool hasAnalysis;
   final VoidCallback? onUpgradePremium;
   final VoidCallback? onBackToRekomendasi;
 
@@ -12,6 +16,7 @@ class DetailProdukPage extends StatefulWidget {
     super.key,
     required this.product,
     this.isAccessAllowed = true,
+    this.hasAnalysis = false,
     this.onUpgradePremium,
     this.onBackToRekomendasi,
   });
@@ -29,17 +34,76 @@ class _DetailProdukPageState extends State<DetailProdukPage> {
     _selectedShadeName = widget.product['shade'] as String;
   }
 
-  void _showEcommerceSheet(BuildContext context, String storeName, String url) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: CocokinColors.textDark,
-        content: Text(
-          'Membuka halaman $storeName: $url',
-          style: const TextStyle(fontSize: 12),
+  @override
+  void didUpdateWidget(covariant DetailProdukPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.product['id'] != widget.product['id'] ||
+        oldWidget.product['shade'] != widget.product['shade']) {
+      _selectedShadeName = widget.product['shade'] as String;
+    }
+  }
+
+  static const MethodChannel _externalUrlChannel =
+      MethodChannel('cocokin/external_url');
+
+  Future<void> _openExternalMarketplaceUrl(
+    BuildContext context,
+    String storeName,
+    String rawUrl,
+  ) async {
+    final url = rawUrl.trim();
+    final uri = Uri.tryParse(url);
+    final isValidHttp = uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty;
+
+    if (!isValidHttp) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF9E3A3A),
+          content: Text(
+            'Tautan $storeName tidak valid.',
+            style: const TextStyle(fontSize: 12),
+          ),
+          duration: const Duration(seconds: 2),
         ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      );
+      return;
+    }
+
+    bool opened = false;
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        final res = await _externalUrlChannel.invokeMethod<bool>(
+          'openExternalUrl',
+          {'url': url},
+        );
+        opened = res == true;
+      } catch (_) {
+        opened = false;
+      }
+    } else if (!kIsWeb && Platform.isWindows) {
+      try {
+        final proc = await Process.run('cmd', ['/c', 'start', '', url]);
+        opened = proc.exitCode == 0;
+      } catch (_) {
+        opened = false;
+      }
+    }
+
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF9E3A3A),
+          content: Text(
+            'Tidak dapat membuka tautan $storeName di perangkat ini.',
+            style: const TextStyle(fontSize: 12),
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   @override
@@ -130,6 +194,9 @@ class _DetailProdukPageState extends State<DetailProdukPage> {
 
     final p = widget.product;
     final shades = (p['allShades'] as List).cast<Map<String, dynamic>>();
+    final bool isPersonalized =
+        widget.hasAnalysis || (p['isPersonalized'] == true);
+    final String whyMatchText = (p['whyMatch'] as String? ?? '').trim();
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -244,18 +311,42 @@ class _DetailProdukPageState extends State<DetailProdukPage> {
           ),
           const SizedBox(height: 14),
 
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: CocokinColors.bgSoftPink,
-              borderRadius: BorderRadius.circular(12),
+          if (isPersonalized && whyMatchText.isNotEmpty) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: CocokinColors.bgSoftPink,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                whyMatchText,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: CocokinColors.textDark,
+                ),
+              ),
             ),
-            child: Text(
-              p['whyMatch'] as String,
-              style: const TextStyle(fontSize: 12, color: CocokinColors.textDark),
+            const SizedBox(height: 14),
+          ] else ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: CocokinColors.bgMain,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: CocokinColors.borderLight),
+              ),
+              child: Text(
+                'Shade dipilih: $_selectedShadeName. Lakukan analisis wajah untuk melihat kecocokan shade dengan warna kulitmu.',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: CocokinColors.textBody,
+                ),
+              ),
             ),
-          ),
+            const SizedBox(height: 14),
+          ],
           const SizedBox(height: 18),
           const Divider(color: CocokinColors.borderLight, height: 1),
           const SizedBox(height: 14),
@@ -272,10 +363,10 @@ class _DetailProdukPageState extends State<DetailProdukPage> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: () => _showEcommerceSheet(
+              onPressed: () => _openExternalMarketplaceUrl(
                 context,
                 'Shopee',
-                p['shopeeUrl'] as String,
+                p['shopeeUrl'] as String? ?? '',
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: CocokinColors.primaryMauve,
@@ -296,10 +387,10 @@ class _DetailProdukPageState extends State<DetailProdukPage> {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton(
-              onPressed: () => _showEcommerceSheet(
+              onPressed: () => _openExternalMarketplaceUrl(
                 context,
                 'Tokopedia',
-                p['tokopediaUrl'] as String,
+                p['tokopediaUrl'] as String? ?? '',
               ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: CocokinColors.textDark,

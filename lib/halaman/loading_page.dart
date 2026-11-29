@@ -1,20 +1,30 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../main.dart';
 import '../models/product_model.dart';
+import '../services/analysis_history_store.dart';
 import '../services/api_service.dart';
 import 'kamera_page.dart';
+import 'rekomendasi_page.dart';
 
 class LoadingPage extends StatefulWidget {
   final KameraCapturePayload? capturePayload;
   final String userEmail;
+  final String? userId;
   final ValueChanged<AnalysisResultModel> onFinish;
+  final Duration autoTransitionDelay;
+  final Future<AnalysisResultModel> Function()? analyzerOverride;
 
   const LoadingPage({
     super.key,
     this.capturePayload,
     this.userEmail = 'yumna@gmail.com',
+    this.userId,
     required this.onFinish,
+    this.autoTransitionDelay = const Duration(milliseconds: 250),
+    this.analyzerOverride,
   });
 
   @override
@@ -23,38 +33,161 @@ class LoadingPage extends StatefulWidget {
 
 class _LoadingPageState extends State<LoadingPage> {
   double _progress = 0.25;
-  String _statusText = 'Mengekstrak ROI kulit wajah & ruang warna CIE-L*a*b*...';
-  AnalysisResultModel? _result;
+  String _statusText = 'Memeriksa pencahayaan dan area wajah...';
   bool _isAnalyzing = true;
+  Timer? _transitionTimer;
 
   @override
   void initState() {
     super.initState();
-    _runAiAnalysis();
+    _runAnalysis();
   }
 
-  Future<void> _runAiAnalysis() async {
+  @override
+  void dispose() {
+    _transitionTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _runAnalysis() async {
     final payload = widget.capturePayload;
+    final analysisId = (payload?.analysisId != null &&
+            payload!.analysisId!.trim().isNotEmpty)
+        ? payload.analysisId!.trim()
+        : AnalysisHistoryStore.generateAnalysisId();
+
     setState(() {
       _progress = 0.45;
-      _statusText = 'Menghitung Luminance (L*), ITA, dan rasio kromatik b*/a*...';
+      _statusText = 'Mengenali karakter skin tone dan undertone...';
     });
 
-    final res = await ApiService.analyzeFacePhoto(
-      payload?.imagePath ?? 'kamera_wajah.png',
-      imageBytes: payload?.imageBytes,
-      sampleKey: payload?.sampleKey ?? 'sample_medium_warm',
-      email: widget.userEmail,
-    );
+    final rawResult = widget.analyzerOverride != null
+        ? await widget.analyzerOverride!()
+        : await ApiService.analyzeFacePhoto(
+            payload?.imagePath ?? 'kamera_wajah.png',
+            imageBytes: payload?.imageBytes,
+            sampleKey: payload?.sampleKey ?? 'sample_medium_warm',
+            analysisId: analysisId,
+            email: widget.userEmail,
+          );
 
     if (!mounted) return;
     setState(() {
-      _result = res;
+      _progress = 0.78;
+      _statusText = 'Menyimpan hasil dan menyiapkan rekomendasi...';
+    });
+
+    // Persiapkan foto analisis (simpan salinan lokal persisten + coba upload ke Supabase Storage)
+    Uint8List? photoBytes = payload?.imageBytes;
+    if ((photoBytes == null || photoBytes.isEmpty) &&
+        payload?.imagePath != null &&
+        payload!.imagePath.isNotEmpty &&
+        payload.imagePath != 'kamera_wajah.png') {
+      try {
+        final f = File(payload.imagePath);
+        if (f.existsSync()) {
+          photoBytes = await f.readAsBytes();
+        }
+      } catch (_) {}
+    }
+
+    String? localPhotoPath;
+    String? remotePhotoUrl;
+    if (photoBytes != null && photoBytes.isNotEmpty) {
+      final userKey = widget.userId ?? widget.userEmail;
+      localPhotoPath = await AnalysisHistoryStore.saveLocalAnalysisPhoto(
+        userKey: widget.userEmail,
+        analysisId: analysisId,
+        bytes: photoBytes,
+      );
+      if (widget.analyzerOverride == null) {
+        remotePhotoUrl = await ApiService.uploadAnalysisPhoto(
+          userKey: userKey,
+          analysisId: analysisId,
+          bytes: photoBytes,
+        );
+      }
+    }
+
+    // Ambil katalog produk untuk menyimpan referensi rekomendasi sesi ini
+    List<Map<String, dynamic>> catalog = kCatalogProducts;
+    if (widget.analyzerOverride == null) {
+      try {
+        final fetched = await ApiService.fetchProducts();
+        if (fetched.isNotEmpty) {
+          catalog = fetched;
+        }
+      } catch (_) {}
+    }
+
+    final createdAt = AnalysisHistoryStore.formatTimestamp(DateTime.now());
+    final enrichedResult = rawResult.copyWith(
+      analysisId: analysisId,
+      photoUrl: remotePhotoUrl,
+      localPhotoPath: localPhotoPath,
+      createdAt: createdAt,
+    );
+    final recRefs = AnalysisHistoryStore.buildRecommendationRefs(
+      catalog: catalog,
+      analysis: enrichedResult,
+    );
+
+    // Auto-save tepat 1 kali dengan idempotensi `1 analysisId = 1 history record`
+    if (widget.analyzerOverride != null) {
+      AnalysisHistoryStore.upsertSession(
+        AnalysisHistorySession(
+          analysisId: analysisId,
+          userEmail: widget.userEmail,
+          userId: widget.userId,
+          photoUrl: remotePhotoUrl,
+          localPhotoPath: localPhotoPath,
+          skinTone: enrichedResult.skinTone,
+          skinToneHex: enrichedResult.skinToneHex,
+          undertone: enrichedResult.undertone,
+          undertoneHex: enrichedResult.undertoneHex,
+          personalColor: enrichedResult.personalColor,
+          summary: enrichedResult.summary,
+          palette: enrichedResult.palette,
+          createdAt: createdAt,
+          recommendations: recRefs,
+        ),
+      );
+    } else {
+      await ApiService.saveHistory(
+        analysisId: analysisId,
+        userId: widget.userId,
+        email: widget.userEmail,
+        photoUrl: remotePhotoUrl,
+        localPhotoPath: localPhotoPath,
+        createdAt: createdAt,
+        skinTone: enrichedResult.skinTone,
+        skinToneHex: enrichedResult.skinToneHex,
+        undertone: enrichedResult.undertone,
+        undertoneHex: enrichedResult.undertoneHex,
+        personalColor: enrichedResult.personalColor,
+        palette: enrichedResult.palette,
+        recommendations: recRefs,
+        karakteristik: enrichedResult.summary,
+      );
+    }
+
+    if (!mounted) return;
+    setState(() {
       _progress = 1.0;
       _isAnalyzing = false;
-      _statusText =
-          'Analisis selesai! Terdeteksi Skin Tone ${res.skinTone} • ${res.undertone} Undertone (${res.confidence})';
+      _statusText = 'Analisis selesai! Membuka hasil warna kulitmu...';
     });
+
+    if (widget.autoTransitionDelay == Duration.zero) {
+      widget.onFinish(enrichedResult);
+    } else {
+      _transitionTimer?.cancel();
+      _transitionTimer = Timer(widget.autoTransitionDelay, () {
+        if (mounted) {
+          widget.onFinish(enrichedResult);
+        }
+      });
+    }
   }
 
   @override
@@ -63,7 +196,7 @@ class _LoadingPageState extends State<LoadingPage> {
       children: [
         const SizedBox(height: 8),
         const Text(
-          'COCOKIN AI COLOR ANALYSIS',
+          'ANALISIS WARNA KULIT',
           style: TextStyle(
             fontSize: 10.5,
             letterSpacing: 1.2,
@@ -73,7 +206,7 @@ class _LoadingPageState extends State<LoadingPage> {
         ),
         const SizedBox(height: 16),
 
-        // Kotak Pink Ikon Pemindaian Wajah sesuai Halaman 4 Figma
+        // Kotak Pink Ikon Pemindaian Wajah sesuai identitas visual COCOKIN
         Container(
           width: double.infinity,
           height: 125,
@@ -93,9 +226,7 @@ class _LoadingPageState extends State<LoadingPage> {
         const SizedBox(height: 22),
 
         Text(
-          _isAnalyzing
-              ? 'Sedang mengenali warna\nterbaikmu'
-              : 'Analisis AI Selesai!',
+          _isAnalyzing ? 'Sedang mengenali warna\nterbaikmu' : 'Analisis Selesai!',
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 20,
@@ -112,7 +243,7 @@ class _LoadingPageState extends State<LoadingPage> {
         const SizedBox(height: 24),
 
         const Text(
-          'Analisis warna kulit (RGB, HSV, CIE-Lab & ITA)',
+          'Menganalisis warna kulitmu...',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
@@ -131,78 +262,8 @@ class _LoadingPageState extends State<LoadingPage> {
             ),
           ),
         ),
-        const SizedBox(height: 26),
-
-        const Text(
-          'Yang akan kamu dapatkan',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: CocokinColors.textDark,
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        Row(
-          children: [
-            _buildInfoChip('Skin Tone'),
-            const SizedBox(width: 8),
-            _buildInfoChip('Under Tone'),
-            const SizedBox(width: 8),
-            _buildInfoChip('Personal Color'),
-          ],
-        ),
         const SizedBox(height: 24),
-
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            onPressed: _isAnalyzing
-                ? null
-                : () {
-                    if (_result != null) {
-                      widget.onFinish(_result!);
-                    }
-                  },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: CocokinColors.primaryMauve,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: Text(
-              _isAnalyzing
-                  ? 'Memproses dengan AI...'
-                  : 'Lihat hasil analisis →',
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
       ],
-    );
-  }
-
-  Widget _buildInfoChip(String text) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: CocokinColors.borderCard),
-        ),
-        child: Text(
-          text,
-          style: const TextStyle(fontSize: 11.5, color: CocokinColors.textBody),
-        ),
-      ),
     );
   }
 }

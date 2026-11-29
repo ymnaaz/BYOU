@@ -82,11 +82,17 @@ class AnalysisController {
     Map<String, dynamic> body,
   ) async {
     final imageName = (body['image'] as String? ?? 'kamera_wajah.png').trim();
-    final userEmail = (body['email'] as String? ?? 'yumna@gmail.com').trim();
+    final userEmail = (body['email'] as String? ?? 'yumna@gmail.com').trim().toLowerCase();
     final preset = (body['preset'] as String? ?? 'Warm Autumn').trim();
     final imageBase64 = body['imageBase64'] as String?;
     final imagePath = body['imagePath'] as String?;
     final sampleKey = body['sampleKey'] as String?;
+    final rawAnalysisId = (body['analysisId'] ?? body['analysis_id'])?.toString().trim();
+    final analysisId = (rawAnalysisId != null && rawAnalysisId.isNotEmpty)
+        ? rawAnalysisId
+        : 'anl_${DateTime.now().microsecondsSinceEpoch}';
+    final photoUrl = (body['photoUrl'] ?? body['photo_url'])?.toString().trim();
+    final recommendations = body['recommendations'];
 
     // Validasi ekstensi file foto jika tidak mengirim base64 langsung (FR-04 / BB-06)
     final lowerImg = imageName.toLowerCase();
@@ -143,9 +149,13 @@ class AnalysisController {
       final fallbackProfile =
           _colorProfiles[pc] ?? _colorProfiles['Warm Autumn']!;
       record = {
-        'id': 'hist-${DateTime.now().millisecondsSinceEpoch}',
+        'id': analysisId,
+        'analysisId': analysisId,
         'userEmail': userEmail,
         'date': formattedDate,
+        'createdAt': formattedDate,
+        if (photoUrl != null && photoUrl.isNotEmpty) 'photoUrl': photoUrl,
+        if (recommendations is List) 'recommendations': recommendations,
         'skinTone': aiResult['skinTone'] ?? fallbackProfile['skinTone'],
         'skinToneHex':
             aiResult['skinToneHex'] ?? fallbackProfile['skinToneHex'],
@@ -162,19 +172,21 @@ class AnalysisController {
     } else {
       final chosen = _colorProfiles[preset] ?? _colorProfiles['Warm Autumn']!;
       record = {
-        'id': 'hist-${DateTime.now().millisecondsSinceEpoch}',
+        'id': analysisId,
+        'analysisId': analysisId,
         'userEmail': userEmail,
         'date': formattedDate,
+        'createdAt': formattedDate,
+        if (photoUrl != null && photoUrl.isNotEmpty) 'photoUrl': photoUrl,
+        if (recommendations is List) 'recommendations': recommendations,
         ...chosen,
         'confidence': '80.0%',
         'source': 'fallback_profile',
       };
     }
 
-    // Simpan otomatis ke riwayat analisis di db.json (FR-10)
-    final history = dbHelper.getHistory();
-    history.insert(0, record);
-    dbHelper.updateTable('analysis_history', history);
+    // Simpan otomatis secara idempoten (1 analysisId = 1 history record)
+    _upsertHistoryRecord(record);
 
     return {
       'statusCode': HttpStatus.ok,
@@ -186,20 +198,39 @@ class AnalysisController {
     };
   }
 
-  /// POST /api/history — Menyimpan hasil analisis secara eksplisit ke database (FR-10)
+  /// POST /api/history — Menyimpan hasil analisis secara idempoten ke database (FR-10)
   Map<String, dynamic> handleSaveHistory(Map<String, dynamic> body) {
-    final userEmail = (body['email'] as String? ?? 'yumna@gmail.com').trim();
+    final userEmail =
+        (body['email'] as String? ?? 'yumna@gmail.com').trim().toLowerCase();
     final skinTone = (body['skinTone'] as String? ?? 'Medium').trim();
     final undertone = (body['undertone'] as String? ?? 'Warm').trim();
     final personalColor =
         (body['personalColor'] as String? ?? 'Warm Autumn').trim();
+    final rawAnalysisId =
+        (body['analysisId'] ?? body['analysis_id'] ?? body['id'])
+            ?.toString()
+            .trim();
+    final analysisId = (rawAnalysisId != null && rawAnalysisId.isNotEmpty)
+        ? rawAnalysisId
+        : 'anl_${DateTime.now().microsecondsSinceEpoch}';
+    final photoUrl = (body['photoUrl'] ?? body['photo_url'])?.toString().trim();
+    final createdAt = (body['createdAt'] ?? body['date'])?.toString().trim();
+    final recommendations = body['recommendations'];
 
     final chosen =
         _colorProfiles[personalColor] ?? _colorProfiles['Warm Autumn']!;
     final newRecord = {
-      'id': 'hist-${DateTime.now().millisecondsSinceEpoch}',
+      'id': analysisId,
+      'analysisId': analysisId,
       'userEmail': userEmail,
-      'date': _formatCurrentDate(),
+      'date': (createdAt != null && createdAt.isNotEmpty)
+          ? createdAt
+          : _formatCurrentDate(),
+      'createdAt': (createdAt != null && createdAt.isNotEmpty)
+          ? createdAt
+          : _formatCurrentDate(),
+      if (photoUrl != null && photoUrl.isNotEmpty) 'photoUrl': photoUrl,
+      if (recommendations is List) 'recommendations': recommendations,
       'skinTone': skinTone,
       'skinToneHex': body['skinToneHex'] ?? chosen['skinToneHex'],
       'undertone': undertone,
@@ -209,18 +240,53 @@ class AnalysisController {
       'palette': body['palette'] ?? chosen['palette'],
     };
 
-    final history = dbHelper.getHistory();
-    history.insert(0, newRecord);
-    dbHelper.updateTable('analysis_history', history);
+    final inserted = _upsertHistoryRecord(newRecord);
 
     return {
-      'statusCode': HttpStatus.created,
+      'statusCode': inserted ? HttpStatus.created : HttpStatus.ok,
       'data': {
         'success': true,
-        'message': 'Hasil analisis berhasil disimpan ke riwayat.',
+        'alreadyExisted': !inserted,
+        'message': inserted
+            ? 'Hasil analisis berhasil disimpan ke riwayat.'
+            : 'Riwayat analisis untuk sesi ini sudah tersimpan.',
         'record': newRecord,
       },
     };
+  }
+
+  /// Idempotent upsert berdasarkan `analysisId` (`1 analysisId = 1 history record`).
+  /// Mengembalikan `true` jika record baru ditambahkan, `false` jika sudah ada dan diperbarui.
+  bool _upsertHistoryRecord(Map<String, dynamic> record) {
+    final history = dbHelper.getHistory();
+    final targetId = (record['analysisId'] ?? record['id'])?.toString() ?? '';
+    final existingIdx = targetId.isEmpty
+        ? -1
+        : history.indexWhere(
+            (h) => (h['analysisId'] ?? h['id'])?.toString() == targetId,
+          );
+
+    if (existingIdx != -1) {
+      final prev = Map<String, dynamic>.from(history[existingIdx]);
+      final merged = <String, dynamic>{
+        ...prev,
+        ...record,
+        if (record['photoUrl'] == null && prev['photoUrl'] != null)
+          'photoUrl': prev['photoUrl'],
+        if (record['recommendations'] == null &&
+            prev['recommendations'] != null)
+          'recommendations': prev['recommendations'],
+        if (prev['date'] != null) 'date': prev['date'],
+        if (prev['createdAt'] != null) 'createdAt': prev['createdAt'],
+      };
+      history[existingIdx] = merged;
+      dbHelper.updateTable('analysis_history', history);
+      return false;
+    }
+
+    history.insert(0, record);
+    dbHelper.updateTable('analysis_history', history);
+    return true;
   }
 
   /// GET /api/history — Mengambil daftar riwayat analisis pengguna (FR-11)
@@ -240,14 +306,15 @@ class AnalysisController {
       'data': {
         'success': true,
         'total': filtered.length,
-        'history': filtered.isNotEmpty ? filtered : history,
+        'history': filtered,
       },
     };
   }
 
   /// DELETE /api/history?id=... — Menghapus satu item riwayat analisis (FR-11)
   Map<String, dynamic> handleDeleteHistory(String? id) {
-    if (id == null || id.isEmpty) {
+    final cleanId = id?.trim() ?? '';
+    if (cleanId.isEmpty) {
       return {
         'statusCode': HttpStatus.badRequest,
         'data': {
@@ -258,7 +325,19 @@ class AnalysisController {
     }
 
     final history = dbHelper.getHistory();
-    history.removeWhere((h) => h['id'] == id);
+    final beforeLen = history.length;
+    history.removeWhere(
+      (h) => (h['analysisId'] ?? h['id'])?.toString() == cleanId,
+    );
+    if (history.length == beforeLen) {
+      return {
+        'statusCode': HttpStatus.notFound,
+        'data': {
+          'success': false,
+          'message': 'Riwayat analisis tidak ditemukan.',
+        },
+      };
+    }
     dbHelper.updateTable('analysis_history', history);
 
     return {

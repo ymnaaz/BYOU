@@ -5,6 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cocokin/halaman/kamera_page.dart';
+import 'package:cocokin/services/app_storage_helper.dart';
 import 'package:cocokin/services/camera_image_helper.dart';
 
 /// Membuat PNG uji 4x2 piksel: sisi kiri (x=0,1) MERAH, sisi kanan (x=2,3) BIRU.
@@ -145,6 +146,56 @@ void main() {
       // Hanya ada satu tombol switch kamera di bagian kontrol bawah
       expect(find.byIcon(Icons.flip_camera_android_outlined), findsOneWidget);
       expect(find.text('Putar'), findsOneWidget);
+    });
+  });
+
+  group('Bagian 5 — Resolusi Permission Kamera & AppStorageHelper', () {
+    test('resolveCameraPermissionStatus membedakan granted, denied, dan permanentlyDenied secara akurat', () {
+      expect(
+        resolveCameraPermissionStatus(granted: true),
+        CameraPermissionStatus.granted,
+      );
+      expect(
+        resolveCameraPermissionStatus(
+          granted: false,
+          shouldShowRationale: true,
+          deniedCount: 1,
+        ),
+        CameraPermissionStatus.denied,
+      );
+      expect(
+        resolveCameraPermissionStatus(
+          granted: false,
+          shouldShowRationale: false,
+          deniedCount: 1,
+        ),
+        CameraPermissionStatus.permanentlyDenied,
+      );
+      expect(
+        resolveCameraPermissionStatus(
+          granted: false,
+          errorCode: 'cameraAccessDeniedWithoutPrompt',
+          deniedCount: 1,
+        ),
+        CameraPermissionStatus.permanentlyDenied,
+      );
+    });
+
+    test('AppStorageHelper mengembalikan file persisten yang dapat ditulis dan dibaca', () {
+      final tempDir = Directory.systemTemp.createTempSync('cocokin_storage_');
+      AppStorageHelper.baseDirOverrideForTest = tempDir.path;
+      try {
+        final file = AppStorageHelper.getAppFile('test_session.json');
+        expect(file, isNotNull);
+        file!.writeAsStringSync('{"ok":true}');
+        expect(file.existsSync(), isTrue);
+        expect(file.readAsStringSync(), '{"ok":true}');
+      } finally {
+        AppStorageHelper.baseDirOverrideForTest = null;
+        if (tempDir.existsSync()) {
+          tempDir.deleteSync(recursive: true);
+        }
+      }
     });
   });
 }

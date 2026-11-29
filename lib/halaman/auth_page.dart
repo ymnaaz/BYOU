@@ -110,6 +110,7 @@ class _AuthPageState extends State<AuthPage> {
 
     // Langkah 5: Jika Login berhasil, simpan state sesi pengguna (tanpa password)
     final userObj = response['user'] as Map<String, dynamic>?;
+    final userId = userObj?['id']?.toString().trim();
     final displayName =
         userObj?['name'] as String? ?? email.split('@').first;
     final userEmail =
@@ -118,6 +119,7 @@ class _AuthPageState extends State<AuthPage> {
 
     if (widget.onAuthUserLoaded != null) {
       widget.onAuthUserLoaded!({
+        'id': userId,
         'name': displayName,
         'email': userEmail,
         'isPremium': isPremium,

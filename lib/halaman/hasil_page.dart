@@ -1,12 +1,16 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../main.dart';
 import '../models/product_model.dart';
+import '../services/analysis_history_store.dart';
 import '../services/api_service.dart';
 import '../services/premium_access_helper.dart';
 
 class HasilPage extends StatefulWidget {
   final AnalysisResultModel analysisResult;
   final String userEmail;
+  final String? userId;
   final AccountType accountType;
   final VoidCallback onGoToRekomendasi;
   final VoidCallback? onGoToRiwayat;
@@ -16,6 +20,7 @@ class HasilPage extends StatefulWidget {
     super.key,
     required this.analysisResult,
     this.userEmail = 'yumna@gmail.com',
+    this.userId,
     this.accountType = AccountType.free,
     required this.onGoToRekomendasi,
     this.onGoToRiwayat,
@@ -29,33 +34,105 @@ class HasilPage extends StatefulWidget {
 class _HasilPageState extends State<HasilPage> {
   bool _isSaved = false;
 
+  @override
+  void initState() {
+    super.initState();
+    final aid = widget.analysisResult.analysisId;
+    if (aid != null && aid.isNotEmpty) {
+      _isSaved = AnalysisHistoryStore.hasSession(widget.userEmail, aid);
+    }
+  }
+
   Future<void> _handleSaveResult() async {
     final res = widget.analysisResult;
-    await ApiService.saveHistory(
-      email: widget.userEmail,
-      skinTone: res.skinTone,
-      skinToneHex: res.skinToneHex,
-      undertone: res.undertone,
-      undertoneHex: res.undertoneHex,
-      personalColor: res.personalColor,
-      palette: res.palette,
-      karakteristik: res.summary,
-    );
+    final alreadySaved = _isSaved &&
+        res.analysisId != null &&
+        AnalysisHistoryStore.hasSession(widget.userEmail, res.analysisId!);
+
+    if (!alreadySaved) {
+      await ApiService.saveHistory(
+        analysisId: res.analysisId,
+        userId: widget.userId,
+        email: widget.userEmail,
+        photoUrl: res.photoUrl,
+        localPhotoPath: res.localPhotoPath,
+        createdAt: res.createdAt,
+        skinTone: res.skinTone,
+        skinToneHex: res.skinToneHex,
+        undertone: res.undertone,
+        undertoneHex: res.undertoneHex,
+        personalColor: res.personalColor,
+        palette: res.palette,
+        karakteristik: res.summary,
+      );
+    }
     if (!mounted) return;
     setState(() => _isSaved = true);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        backgroundColor: CocokinColors.textDark,
-        content: Text(
-          'Hasil analisis berhasil disimpan ke Riwayat Akun.',
-          style: TextStyle(fontSize: 12),
+    if (!alreadySaved) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: CocokinColors.textDark,
+          content: Text(
+            'Hasil analisis berhasil disimpan ke Riwayat Akun.',
+            style: TextStyle(fontSize: 12),
+          ),
+          duration: Duration(seconds: 2),
         ),
-        duration: Duration(seconds: 2),
-      ),
-    );
+      );
+    }
     if (widget.onGoToRiwayat != null) {
       widget.onGoToRiwayat!();
     }
+  }
+
+  Widget? _buildAnalyzedPhotoCard(AnalysisResultModel res) {
+    final url = res.photoUrl;
+    final localPath = res.localPhotoPath;
+
+    Widget? buildLocalImage() {
+      if (!kIsWeb && localPath != null && localPath.isNotEmpty) {
+        final file = File(localPath);
+        if (file.existsSync()) {
+          return Image.file(
+            file,
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: 210,
+          );
+        }
+      }
+      return null;
+    }
+
+    Widget? imageWidget;
+    if (url != null &&
+        (url.startsWith('http://') || url.startsWith('https://'))) {
+      imageWidget = Image.network(
+        url,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: 210,
+        errorBuilder: (_, __, ___) =>
+            buildLocalImage() ?? const SizedBox.shrink(),
+      );
+    } else {
+      imageWidget = buildLocalImage();
+    }
+
+    if (imageWidget == null) return null;
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: CocokinColors.borderCard),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: imageWidget,
+      ),
+    );
   }
 
   @override
@@ -63,11 +140,12 @@ class _HasilPageState extends State<HasilPage> {
     final res = widget.analysisResult;
     final hexCodeStr =
         '#${(res.skinToneHex & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+    final analyzedPhotoWidget = _buildAnalyzedPhotoCard(res);
 
     return Column(
       children: [
         const Text(
-          'HASIL AI COLOR ANALYSIS',
+          'HASIL ANALISIS WARNA',
           style: TextStyle(
             fontSize: 10.5,
             letterSpacing: 1.2,
@@ -88,12 +166,15 @@ class _HasilPageState extends State<HasilPage> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Tingkat keyakinan model AI: ${res.confidence} • Warna Kulit: $hexCodeStr',
+          'Karakter warna kulitmu • $hexCodeStr',
           style: const TextStyle(fontSize: 12, color: CocokinColors.textBody),
         ),
         const SizedBox(height: 18),
 
-        // 2 Kartu Terbuka Dinamis dari Hasil AI: Skin Tone & Undertone
+        // Foto wajah yang baru dianalisis
+        if (analyzedPhotoWidget != null) analyzedPhotoWidget,
+
+        // 2 Kartu Terbuka: Skin Tone & Undertone
         Row(
           children: [
             Expanded(
@@ -189,36 +270,6 @@ class _HasilPageState extends State<HasilPage> {
           ],
         ),
         const SizedBox(height: 12),
-
-        // Metrik Ilmiah Pengolahan Citra Digital (CIE-L*a*b* & ITA) jika tersedia dari AI
-        if (res.metrics != null)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: CocokinColors.borderLight),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildMetricItem(
-                  'Luminance (L*)',
-                  '${res.metrics!['Luminance_L'] ?? '-'}',
-                ),
-                _buildMetricItem(
-                  'Sudut ITA',
-                  '${res.metrics!['ITA'] ?? '-'}°',
-                ),
-                _buildMetricItem(
-                  'Rasio b*/a*',
-                  '${res.metrics!['ratio_b_a'] ?? '-'}',
-                ),
-              ],
-            ),
-          ),
 
         // Kartu Personal Color: Terkunci untuk Free, Terbuka Penuh untuk Premium
         Container(
@@ -441,25 +492,6 @@ class _HasilPageState extends State<HasilPage> {
               ),
             ),
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMetricItem(String label, String value) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: CocokinColors.primaryMauve,
-          ),
-        ),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 10, color: CocokinColors.textMuted),
         ),
       ],
     );

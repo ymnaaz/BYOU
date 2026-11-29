@@ -1,10 +1,15 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../main.dart';
 import '../services/api_service.dart';
+import '../services/app_storage_helper.dart';
 
 class ProfilPage extends StatefulWidget {
   final String? userName;
   final String? userEmail;
+  final String? profilePhotoPath;
   final bool isPremium;
   final VoidCallback onLogin;
   final VoidCallback onLogout;
@@ -13,11 +18,14 @@ class ProfilPage extends StatefulWidget {
   final VoidCallback onUnlockPremium;
   final VoidCallback? onOpenPremiumPage;
   final Future<void> Function()? onDeleteAccount;
+  final void Function(String newName, String newEmail, String? photoPath)?
+      onProfileUpdated;
 
   const ProfilPage({
     super.key,
     required this.userName,
     required this.userEmail,
+    this.profilePhotoPath,
     required this.isPremium,
     required this.onLogin,
     required this.onLogout,
@@ -26,6 +34,7 @@ class ProfilPage extends StatefulWidget {
     required this.onUnlockPremium,
     this.onOpenPremiumPage,
     this.onDeleteAccount,
+    this.onProfileUpdated,
   });
 
   @override
@@ -35,18 +44,475 @@ class ProfilPage extends StatefulWidget {
 class _ProfilPageState extends State<ProfilPage> {
   int _historyCount = 0;
   bool _isLoadingHistory = false;
+  Uint8List? _localPhotoBytes;
+  String? _localPhotoPath;
 
   @override
   void initState() {
     super.initState();
+    _loadProfilePhoto();
     _fetchHistoryStats();
   }
 
   @override
   void didUpdateWidget(covariant ProfilPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.userEmail != widget.userEmail ||
+        oldWidget.profilePhotoPath != widget.profilePhotoPath) {
+      _loadProfilePhoto();
+    }
     if (oldWidget.userEmail != widget.userEmail) {
       _fetchHistoryStats();
+    }
+  }
+
+  void _loadProfilePhoto() {
+    if (kIsWeb) return;
+    final path = widget.profilePhotoPath ??
+        (widget.userEmail != null
+            ? AppStorageHelper.getProfilePhotoPath(widget.userEmail!)
+            : null);
+    if (path != null && path.isNotEmpty) {
+      final f = File(path);
+      if (f.existsSync()) {
+        try {
+          _localPhotoPath = path;
+          _localPhotoBytes = f.readAsBytesSync();
+          return;
+        } catch (_) {}
+      }
+    }
+    _localPhotoPath = null;
+    _localPhotoBytes = null;
+  }
+
+  Future<String?> _pickAndSaveProfilePhoto(ImageSource source) async {
+    final email = widget.userEmail ?? '';
+    if (email.isEmpty) return null;
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: source,
+        preferredCameraDevice: CameraDevice.front,
+        maxWidth: 720,
+        maxHeight: 720,
+        imageQuality: 85,
+      );
+      if (picked == null) return null;
+      final bytes = await picked.readAsBytes();
+      final savedPath = await AppStorageHelper.saveProfilePhoto(
+        email: email,
+        bytes: bytes,
+      );
+      if (!mounted) return savedPath;
+      setState(() {
+        _localPhotoBytes = bytes;
+        _localPhotoPath = savedPath ?? picked.path;
+      });
+      widget.onProfileUpdated?.call(
+        widget.userName ?? email.split('@').first,
+        email,
+        _localPhotoPath,
+      );
+      return _localPhotoPath;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: CocokinColors.textDark,
+            content: Text(
+              'Tidak dapat mengambil foto profil. Periksa izin kamera atau galeri.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
+        );
+      }
+      return null;
+    }
+  }
+
+  void _showPhotoSourceSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: CocokinColors.bgMain,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Ubah Foto Profil',
+              style: TextStyle(
+                fontFamily: 'Georgia',
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: CocokinColors.textDark,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(
+                Icons.camera_alt_outlined,
+                color: CocokinColors.primaryMauve,
+              ),
+              title: const Text(
+                'Ambil dari Kamera',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: CocokinColors.textDark,
+                ),
+              ),
+              onTap: () async {
+                Navigator.pop(ctx);
+                await _pickAndSaveProfilePhoto(ImageSource.camera);
+              },
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(
+                Icons.photo_library_outlined,
+                color: CocokinColors.primaryMauve,
+              ),
+              title: const Text(
+                'Pilih dari Galeri',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: CocokinColors.textDark,
+                ),
+              ),
+              onTap: () async {
+                Navigator.pop(ctx);
+                await _pickAndSaveProfilePhoto(ImageSource.gallery);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showProfileSettingsDialog() async {
+    final nameCtrl = TextEditingController(text: widget.userName ?? '');
+    final emailCtrl = TextEditingController(text: widget.userEmail ?? '');
+    Uint8List? previewBytes = _localPhotoBytes;
+    String? previewPath = _localPhotoPath;
+    bool isSaving = false;
+    String? errorMsg;
+
+    final savedMessage = await showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            Future<void> pickInDialog(ImageSource source) async {
+              try {
+                final picker = ImagePicker();
+                final picked = await picker.pickImage(
+                  source: source,
+                  preferredCameraDevice: CameraDevice.front,
+                  maxWidth: 720,
+                  maxHeight: 720,
+                  imageQuality: 85,
+                );
+                if (picked == null) return;
+                final bytes = await picked.readAsBytes();
+                if (!ctx.mounted) return;
+                setDialogState(() {
+                  previewBytes = bytes;
+                  previewPath = picked.path;
+                });
+              } catch (_) {
+                if (!ctx.mounted) return;
+                setDialogState(
+                  () => errorMsg = 'Gagal mengambil foto dari perangkat.',
+                );
+              }
+            }
+
+            return AlertDialog(
+              backgroundColor: CocokinColors.bgMain,
+              title: const Text(
+                'Pengaturan Profil',
+                style: TextStyle(
+                  fontFamily: 'Georgia',
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: CocokinColors.textDark,
+                ),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Column(
+                        children: [
+                          CircleAvatar(
+                            radius: 34,
+                            backgroundColor: CocokinColors.bgSoftPink,
+                            backgroundImage: previewBytes != null
+                                ? MemoryImage(previewBytes!)
+                                : null,
+                            child: previewBytes == null
+                                ? Text(
+                                    (nameCtrl.text.trim().isNotEmpty
+                                            ? nameCtrl.text.trim()[0]
+                                            : 'C')
+                                        .toUpperCase(),
+                                    style: const TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w700,
+                                      color: CocokinColors.primaryMauve,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: isSaving
+                                    ? null
+                                    : () => pickInDialog(ImageSource.camera),
+                                icon: const Icon(
+                                  Icons.camera_alt_outlined,
+                                  size: 14,
+                                ),
+                                label: const Text(
+                                  'Kamera',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: CocokinColors.primaryMauve,
+                                  side: const BorderSide(
+                                    color: CocokinColors.borderCard,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton.icon(
+                                onPressed: isSaving
+                                    ? null
+                                    : () => pickInDialog(ImageSource.gallery),
+                                icon: const Icon(
+                                  Icons.photo_library_outlined,
+                                  size: 14,
+                                ),
+                                label: const Text(
+                                  'Galeri',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: CocokinColors.primaryMauve,
+                                  side: const BorderSide(
+                                    color: CocokinColors.borderCard,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    if (errorMsg != null) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(8),
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFBEAEA),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          errorMsg!,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: Color(0xFF9E3A3A),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const Text(
+                      'Nama',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: CocokinColors.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    TextField(
+                      controller: nameCtrl,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: CocokinColors.textDark,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: 'Masukkan nama kamu',
+                        filled: true,
+                        fillColor: Colors.white,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Akun (Email)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: CocokinColors.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    TextField(
+                      controller: emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: CocokinColors.textDark,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: 'nama@gmail.com',
+                        filled: true,
+                        fillColor: Colors.white,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSaving ? null : () => Navigator.pop(ctx),
+                  child: const Text(
+                    'Batal',
+                    style: TextStyle(color: CocokinColors.textMuted),
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          final newName = nameCtrl.text.trim();
+                          final newEmail = emailCtrl.text.trim().toLowerCase();
+                          if (newName.isEmpty || newEmail.isEmpty) {
+                            setDialogState(
+                              () => errorMsg = 'Nama dan akun email wajib diisi.',
+                            );
+                            return;
+                          }
+                          if (!ApiService.isValidEmail(newEmail)) {
+                            setDialogState(
+                              () => errorMsg =
+                                  'Format email tidak valid (contoh: nama@gmail.com).',
+                            );
+                            return;
+                          }
+
+                          setDialogState(() {
+                            errorMsg = null;
+                            isSaving = true;
+                          });
+
+                          final currentEmail = (widget.userEmail ?? '').trim();
+                          final res = await ApiService.updateUserProfile(
+                            currentEmail: currentEmail,
+                            newName: newName,
+                            newEmail: newEmail,
+                          );
+
+                          if (!ctx.mounted) return;
+                          if (res['success'] != true) {
+                            setDialogState(() {
+                              isSaving = false;
+                              errorMsg = res['message'] as String? ??
+                                  'Gagal memperbarui profil.';
+                            });
+                            return;
+                          }
+
+                          String? finalPhotoPath = previewPath;
+                          if (previewBytes != null) {
+                            finalPhotoPath =
+                                await AppStorageHelper.saveProfilePhoto(
+                              email: newEmail,
+                              bytes: previewBytes!,
+                            );
+                          }
+
+                          if (mounted) {
+                            setState(() {
+                              _localPhotoBytes = previewBytes;
+                              _localPhotoPath = finalPhotoPath;
+                            });
+                          }
+
+                          widget.onProfileUpdated?.call(
+                            newName,
+                            newEmail,
+                            finalPhotoPath,
+                          );
+
+                          if (!ctx.mounted) return;
+                          Navigator.pop(
+                            ctx,
+                            res['message'] as String? ??
+                                'Profil berhasil diperbarui.',
+                          );
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: CocokinColors.primaryMauve,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: Text(isSaving ? 'Menyimpan...' : 'Simpan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (savedMessage != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: CocokinColors.textDark,
+          content: Text(
+            savedMessage,
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+      );
     }
   }
 
@@ -346,6 +812,7 @@ class _ProfilPageState extends State<ProfilPage> {
 
   Future<void> _showDeleteAccountConfirmDialog() async {
     bool isDeleting = false;
+    String? deleteError;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) {
@@ -362,13 +829,38 @@ class _ProfilPageState extends State<ProfilPage> {
                   color: Color(0xFF9E3A3A),
                 ),
               ),
-              content: const Text(
-                'Tindakan ini bersifat permanen dan tidak dapat dibatalkan. Akun, status membership, serta seluruh riwayat hasil analisis kamu akan dihapus.',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: CocokinColors.textBody,
-                  height: 1.45,
-                ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Tindakan ini bersifat permanen dan tidak dapat dibatalkan. Akun, status membership, serta seluruh riwayat hasil analisis kamu akan dihapus.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: CocokinColors.textBody,
+                      height: 1.45,
+                    ),
+                  ),
+                  if (deleteError != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFBEAEA),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFE2B3B3)),
+                      ),
+                      child: Text(
+                        deleteError!,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFF9E3A3A),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
               actions: [
                 TextButton(
@@ -386,12 +878,26 @@ class _ProfilPageState extends State<ProfilPage> {
                   onPressed: isDeleting
                       ? null
                       : () async {
-                          setDialogState(() => isDeleting = true);
-                          if (widget.onDeleteAccount != null) {
-                            await widget.onDeleteAccount!();
-                          }
-                          if (ctx.mounted) {
-                            Navigator.pop(ctx, true);
+                          setDialogState(() {
+                            isDeleting = true;
+                            deleteError = null;
+                          });
+                          try {
+                            if (widget.onDeleteAccount != null) {
+                              await widget.onDeleteAccount!();
+                            }
+                            if (ctx.mounted) {
+                              Navigator.pop(ctx, true);
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setDialogState(() {
+                                isDeleting = false;
+                                deleteError = e
+                                    .toString()
+                                    .replaceFirst('Exception: ', '');
+                              });
+                            }
                           }
                         },
                   style: ElevatedButton.styleFrom(
@@ -553,21 +1059,50 @@ class _ProfilPageState extends State<ProfilPage> {
           child: isLoggedIn
               ? Row(
                   children: [
-                    Container(
-                      width: 50,
-                      height: 50,
-                      decoration: const BoxDecoration(
-                        color: CocokinColors.bgSoftPink,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        widget.userName![0].toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: CocokinColors.primaryMauve,
-                        ),
+                    GestureDetector(
+                      onTap: _showPhotoSourceSheet,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          CircleAvatar(
+                            radius: 27,
+                            backgroundColor: CocokinColors.bgSoftPink,
+                            backgroundImage: _localPhotoBytes != null
+                                ? MemoryImage(_localPhotoBytes!)
+                                : null,
+                            child: _localPhotoBytes == null
+                                ? Text(
+                                    widget.userName![0].toUpperCase(),
+                                    style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700,
+                                      color: CocokinColors.primaryMauve,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          Positioned(
+                            right: -2,
+                            bottom: -2,
+                            child: Container(
+                              width: 20,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                color: CocokinColors.primaryMauve,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.camera_alt_rounded,
+                                size: 11,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -792,6 +1327,13 @@ class _ProfilPageState extends State<ProfilPage> {
         ),
 
         if (isLoggedIn) ...[
+          const SizedBox(height: 8),
+          _buildMenuTile(
+            icon: Icons.manage_accounts_outlined,
+            title: 'Pengaturan Profil',
+            subtitle: 'Ubah nama, akun email, dan foto profil',
+            onTap: _showProfileSettingsDialog,
+          ),
           const SizedBox(height: 8),
           _buildMenuTile(
             icon: Icons.lock_reset_rounded,

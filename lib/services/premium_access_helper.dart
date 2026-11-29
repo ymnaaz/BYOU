@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
+import 'app_storage_helper.dart';
 
 /// Tipe akun pengguna COCOKIN.
 enum AccountType {
@@ -17,6 +17,24 @@ AccountType accountTypeFromString(String? value) {
 
 String accountTypeToString(AccountType type) {
   return type == AccountType.premium ? 'premium' : 'free';
+}
+
+/// Menentukan tipe akun efektif dengan prioritas:
+/// 1. Status server Supabase ([remoteIsPremium]) jika server terjangkau (`!= null`)
+/// 2. Penyimpanan lokal per email ([localTier]) jika server tidak terjangkau
+/// 3. Sesi lokal aktif ([currentSessionType])
+AccountType resolveMembershipAccountType({
+  required bool? remoteIsPremium,
+  required AccountType localTier,
+  required AccountType currentSessionType,
+}) {
+  if (remoteIsPremium != null) {
+    return remoteIsPremium ? AccountType.premium : AccountType.free;
+  }
+  if (localTier == AccountType.premium) {
+    return AccountType.premium;
+  }
+  return currentSessionType;
 }
 
 /// Menerapkan batas akses rekomendasi produk berdasarkan [accountType].
@@ -89,24 +107,7 @@ bool canAccessProduct(
 /// ketika user melakukan logout lalu login kembali (tanpa menyimpan password).
 class AccountTierStorage {
   static File? _getStorageFile() {
-    if (kIsWeb) return null;
-    try {
-      final tempDir = Directory.systemTemp;
-      if (Platform.isAndroid) {
-        final filesDir = Directory('${tempDir.parent.path}/files');
-        if (!filesDir.existsSync()) {
-          filesDir.createSync(recursive: true);
-        }
-        return File('${filesDir.path}/cocokin_account_tiers.json');
-      }
-      return File('${tempDir.path}/cocokin_account_tiers.json');
-    } catch (_) {
-      try {
-        return File('${Directory.systemTemp.path}/cocokin_account_tiers.json');
-      } catch (_) {
-        return null;
-      }
-    }
+    return AppStorageHelper.getAppFile('cocokin_account_tiers.json');
   }
 
   static Map<String, String> _readAll() {

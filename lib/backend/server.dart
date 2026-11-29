@@ -109,6 +109,18 @@ Future<void> main() async {
       continue;
     }
 
+    // 3e. Endpoint Perbarui Profil (Nama & Email)
+    if (path == '/api/profile' && (method == 'PATCH' || method == 'POST')) {
+      final body = await _readJsonBody(request);
+      final res = authController.handleUpdateProfile(body);
+      await _sendJson(
+        request.response,
+        res['statusCode'] as int,
+        res['data'] as Map<String, dynamic>,
+      );
+      continue;
+    }
+
     // 4. Endpoint Proses Analisis Warna Kulit (FR-03, FR-04, FR-05)
     if (path == '/api/analyze' && method == 'POST') {
       final body = await _readJsonBody(request);

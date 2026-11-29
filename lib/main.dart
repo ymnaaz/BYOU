@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'halaman/beranda_page.dart';
 import 'halaman/auth_page.dart';
@@ -9,12 +8,16 @@ import 'halaman/loading_page.dart';
 import 'halaman/hasil_page.dart';
 import 'halaman/rekomendasi_page.dart';
 import 'halaman/detail_produk_page.dart';
+import 'halaman/detail_riwayat_page.dart';
 import 'halaman/riwayat_page.dart';
 import 'halaman/profil_page.dart';
 import 'halaman/premium_page.dart';
 import 'models/product_model.dart';
+import 'services/analysis_history_store.dart';
 import 'services/api_service.dart';
+import 'services/app_storage_helper.dart';
 import 'services/premium_access_helper.dart';
+import 'services/product_matching_helper.dart';
 
 void main() {
   runApp(const CocokinApp());
@@ -67,22 +70,21 @@ class _MainMobileShellState extends State<MainMobileShell>
   String _pageBeforeRekomendasi = 'beranda';
   String _pageBeforeRiwayat = 'profil';
   String _pageBeforePremium = 'hasil';
+  String _pageBeforeDetailProduk = 'rekomendasi';
   int bottomNavIndex = 0;
   String? loggedInUser;
   String? loggedInEmail;
+  String? loggedInUserId;
+  String? loggedInProfilePhotoPath;
   AccountType accountType = AccountType.free;
   Map<String, dynamic> selectedProduct = kCatalogProducts.first;
-  List<Map<String, dynamic>> _latestRankedProducts = kCatalogProducts;
+  List<Map<String, dynamic>> _latestRankedProducts =
+      ProductMatchingHelper.evaluateCatalogProducts(kCatalogProducts);
   KameraCapturePayload? _capturedPayload;
+  AnalysisHistorySession? _selectedHistorySession;
 
   bool get isPremiumUser => accountType == AccountType.premium;
-  AnalysisResultModel _latestAnalysisResult = const AnalysisResultModel(
-    skinTone: 'Medium',
-    skinToneHex: 0xFF8C6258,
-    undertone: 'Warm',
-    undertoneHex: 0xFFDEC4A1,
-    personalColor: 'Warm Autumn',
-  );
+  AnalysisResultModel? _latestAnalysisResult;
 
   @override
   void initState() {
@@ -91,7 +93,34 @@ class _MainMobileShellState extends State<MainMobileShell>
     _restoreSessionState();
     if (loggedInUser != null) {
       _refreshMembershipFromSupabase();
+      if (_latestAnalysisResult == null) {
+        _syncLatestAnalysisFromHistory();
+      }
     }
+  }
+
+  /// Mengambil sesi analisis terbaru dari riwayat pengguna jika belum ada analisis aktif
+  /// (misal saat baru login ulang atau setelah sesi aktif dihapus).
+  Future<void> _syncLatestAnalysisFromHistory({bool forceLatest = false}) async {
+    if (loggedInUser == null) return;
+    final sessions = await ApiService.fetchHistorySessions(
+      userId: loggedInUserId,
+      email: _currentUserEmail,
+    );
+    if (!mounted || loggedInUser == null) return;
+
+    final nextResult =
+        sessions.isNotEmpty ? sessions.first.toAnalysisResult() : null;
+    if (!forceLatest && _latestAnalysisResult != null) return;
+
+    setState(() {
+      _latestAnalysisResult = nextResult;
+      _latestRankedProducts = ProductMatchingHelper.evaluateCatalogProducts(
+        kCatalogProducts,
+        analysis: _latestAnalysisResult,
+      );
+    });
+    _saveSessionState();
   }
 
   /// Sinkronisasi status membership dengan prioritas:
@@ -103,17 +132,16 @@ class _MainMobileShellState extends State<MainMobileShell>
     if (!mounted || loggedInUser == null) return;
 
     final localTier = AccountTierStorage.getAccountType(email);
-    AccountType resolved = accountType;
+    final AccountType resolved = resolveMembershipAccountType(
+      remoteIsPremium: remoteIsPremium,
+      localTier: localTier,
+      currentSessionType: accountType,
+    );
 
-    if (remoteIsPremium == true) {
-      resolved = AccountType.premium;
-      AccountTierStorage.saveAccountType(email, AccountType.premium);
-    } else if (localTier == AccountType.premium) {
-      // Pertahankan hasil simulasi upgrade lokal & sinkronkan ke Supabase
-      resolved = AccountType.premium;
-      ApiService.unlockPremium(email);
-    } else if (remoteIsPremium == false) {
-      resolved = AccountType.free;
+    // Jika server Supabase merespons, jadikan server sebagai sumber kebenaran
+    // dan sinkronkan penyimpanan lokal mengikuti status server.
+    if (remoteIsPremium != null) {
+      AccountTierStorage.saveAccountType(email, resolved);
     }
 
     if (resolved != accountType) {
@@ -140,24 +168,7 @@ class _MainMobileShellState extends State<MainMobileShell>
   }
 
   File? _getSessionFile() {
-    if (kIsWeb) return null;
-    try {
-      final tempDir = Directory.systemTemp;
-      if (Platform.isAndroid) {
-        final filesDir = Directory('${tempDir.parent.path}/files');
-        if (!filesDir.existsSync()) {
-          filesDir.createSync(recursive: true);
-        }
-        return File('${filesDir.path}/cocokin_session.json');
-      }
-      return File('${tempDir.path}/cocokin_session.json');
-    } catch (_) {
-      try {
-        return File('${Directory.systemTemp.path}/cocokin_session.json');
-      } catch (_) {
-        return null;
-      }
-    }
+    return AppStorageHelper.getAppFile('cocokin_session.json');
   }
 
   void _saveSessionState() {
@@ -169,6 +180,9 @@ class _MainMobileShellState extends State<MainMobileShell>
       final payload = <String, dynamic>{
         'loggedInUser': loggedInUser,
         'loggedInEmail': loggedInEmail,
+        'loggedInUserId': loggedInUserId,
+        if (loggedInProfilePhotoPath != null)
+          'loggedInProfilePhotoPath': loggedInProfilePhotoPath,
         'accountType': accountTypeToString(accountType),
         'isPremiumUser': isPremiumUser,
         'currentPage': persistedPage,
@@ -176,20 +190,13 @@ class _MainMobileShellState extends State<MainMobileShell>
         'pageBeforeRekomendasi': _pageBeforeRekomendasi,
         'pageBeforeRiwayat': _pageBeforeRiwayat,
         'pageBeforePremium': _pageBeforePremium,
+        'pageBeforeDetailProduk': _pageBeforeDetailProduk,
         'bottomNavIndex': bottomNavIndex,
         'selectedProduct': selectedProduct,
-        'latestAnalysisResult': {
-          'skinTone': _latestAnalysisResult.skinTone,
-          'skinToneHex': _latestAnalysisResult.skinToneHex,
-          'undertone': _latestAnalysisResult.undertone,
-          'undertoneHex': _latestAnalysisResult.undertoneHex,
-          'personalColor': _latestAnalysisResult.personalColor,
-          'summary': _latestAnalysisResult.summary,
-          'confidence': _latestAnalysisResult.confidence,
-          'palette': _latestAnalysisResult.palette,
-          'metrics': _latestAnalysisResult.metrics,
-          'isPremiumLocked': _latestAnalysisResult.isPremiumLocked,
-        },
+        if (_latestAnalysisResult != null)
+          'latestAnalysisResult': _latestAnalysisResult!.toJson(),
+        if (_selectedHistorySession != null)
+          'selectedHistorySession': _selectedHistorySession!.toJson(),
       };
       file.writeAsStringSync(jsonEncode(payload), flush: true);
     } catch (_) {}
@@ -211,6 +218,17 @@ class _MainMobileShellState extends State<MainMobileShell>
       loggedInEmail = (savedEmail != null && savedEmail.trim().isNotEmpty)
           ? savedEmail.trim().toLowerCase()
           : null;
+      final savedUserId = decoded['loggedInUserId']?.toString();
+      loggedInUserId = (savedUserId != null && savedUserId.trim().isNotEmpty)
+          ? savedUserId.trim()
+          : null;
+      final savedPhoto = decoded['loggedInProfilePhotoPath'] as String?;
+      loggedInProfilePhotoPath =
+          (savedPhoto != null && savedPhoto.trim().isNotEmpty)
+              ? savedPhoto.trim()
+              : (loggedInEmail != null
+                  ? AppStorageHelper.getProfilePhotoPath(loggedInEmail!)
+                  : null);
 
       final savedTypeStr = decoded['accountType'] as String?;
       if (savedTypeStr != null) {
@@ -236,6 +254,8 @@ class _MainMobileShellState extends State<MainMobileShell>
           decoded['pageBeforeRiwayat'] as String? ?? 'profil';
       _pageBeforePremium =
           decoded['pageBeforePremium'] as String? ?? 'hasil';
+      _pageBeforeDetailProduk =
+          decoded['pageBeforeDetailProduk'] as String? ?? 'rekomendasi';
       bottomNavIndex = (decoded['bottomNavIndex'] as num?)?.toInt() ?? 0;
 
       if (decoded['selectedProduct'] is Map) {
@@ -253,6 +273,19 @@ class _MainMobileShellState extends State<MainMobileShell>
         _latestAnalysisResult = AnalysisResultModel.fromJson(
           Map<String, dynamic>.from(decoded['latestAnalysisResult'] as Map),
         );
+      } else {
+        _latestAnalysisResult = null;
+      }
+
+      _latestRankedProducts = ProductMatchingHelper.evaluateCatalogProducts(
+        kCatalogProducts,
+        analysis: _latestAnalysisResult,
+      );
+
+      if (decoded['selectedHistorySession'] is Map) {
+        _selectedHistorySession = AnalysisHistorySession.fromJson(
+          Map<String, dynamic>.from(decoded['selectedHistorySession'] as Map),
+        );
       }
 
       final savedPage = decoded['currentPage'] as String? ?? 'beranda';
@@ -262,13 +295,18 @@ class _MainMobileShellState extends State<MainMobileShell>
           'loading',
           'hasil',
           'riwayat',
-          'rekomendasi',
-          'detail_produk',
+          'detail_riwayat',
           'premium',
         };
         currentPage = protectedPages.contains(savedPage) ? 'beranda' : savedPage;
       } else {
-        currentPage = savedPage == 'loading' ? 'hasil' : savedPage;
+        if (savedPage == 'detail_riwayat' && _selectedHistorySession == null) {
+          currentPage = 'riwayat';
+        } else if (savedPage == 'hasil' && _latestAnalysisResult == null) {
+          currentPage = 'beranda';
+        } else {
+          currentPage = savedPage == 'loading' ? 'hasil' : savedPage;
+        }
       }
     } catch (_) {}
   }
@@ -292,6 +330,7 @@ class _MainMobileShellState extends State<MainMobileShell>
   }
 
   void _handleAuthSuccess(Map<String, dynamic> userData) {
+    final userId = (userData['id']?.toString() ?? '').trim();
     final name = (userData['name'] as String? ?? '').trim();
     final email = (userData['email'] as String? ?? '').trim().toLowerCase();
     final serverIsPremium = userData['isPremium'] == true;
@@ -310,38 +349,138 @@ class _MainMobileShellState extends State<MainMobileShell>
     setState(() {
       loggedInUser = name.isNotEmpty ? name : effectiveEmail.split('@').first;
       loggedInEmail = effectiveEmail;
+      loggedInUserId = userId.isNotEmpty ? userId : null;
+      loggedInProfilePhotoPath =
+          AppStorageHelper.getProfilePhotoPath(effectiveEmail);
       accountType = resolvedType;
       currentPage = _redirectAfterLogin;
     });
     _saveSessionState();
     _refreshMembershipFromSupabase();
+    _syncLatestAnalysisFromHistory();
+  }
+
+  void _handleProfileUpdated(
+    String newName,
+    String newEmail,
+    String? photoPath,
+  ) {
+    final oldEmail = _currentUserEmail;
+    final cleanNewEmail = newEmail.trim().toLowerCase();
+    String? resolvedPhotoPath = photoPath ?? loggedInProfilePhotoPath;
+
+    if (cleanNewEmail.isNotEmpty && cleanNewEmail != oldEmail) {
+      final currentTier = AccountTierStorage.getAccountType(
+        oldEmail,
+        serverIsPremium: accountType == AccountType.premium,
+      );
+      AccountTierStorage.saveAccountType(cleanNewEmail, currentTier);
+      AccountTierStorage.removeAccountType(oldEmail);
+      AnalysisHistoryStore.migrateUserEmail(oldEmail, cleanNewEmail);
+      resolvedPhotoPath = photoPath ??
+          AppStorageHelper.migrateProfilePhoto(oldEmail, cleanNewEmail);
+    }
+
+    setState(() {
+      loggedInUser = newName.trim();
+      loggedInEmail = cleanNewEmail;
+      loggedInProfilePhotoPath = resolvedPhotoPath;
+    });
+    _saveSessionState();
+  }
+
+  void _useHistorySessionResult(AnalysisHistorySession session) {
+    final nextAnalysis = session.toAnalysisResult();
+    setState(() {
+      _latestAnalysisResult = nextAnalysis;
+      _latestRankedProducts = ProductMatchingHelper.evaluateCatalogProducts(
+        kCatalogProducts,
+        analysis: nextAnalysis,
+      );
+      _pageBeforeRekomendasi = currentPage;
+      currentPage = 'rekomendasi';
+    });
+    _saveSessionState();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: CocokinColors.textDark,
+        content: Text(
+          'Menggunakan hasil analisis ${session.skinTone} • ${session.undertone} sebagai acuan produk.',
+          style: const TextStyle(fontSize: 12),
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _handleHistorySessionDeleted(String deletedId) async {
+    final bool wasSelected = _selectedHistorySession?.analysisId == deletedId;
+    final bool wasActiveResult = _latestAnalysisResult?.analysisId == deletedId;
+
+    setState(() {
+      if (wasSelected) {
+        _selectedHistorySession = null;
+        if (currentPage == 'detail_riwayat') {
+          currentPage = 'riwayat';
+        }
+      }
+      if (wasActiveResult) {
+        _latestAnalysisResult = null;
+        _latestRankedProducts =
+            ProductMatchingHelper.evaluateCatalogProducts(kCatalogProducts);
+      }
+    });
+    _saveSessionState();
+
+    if (wasActiveResult) {
+      await _syncLatestAnalysisFromHistory(forceLatest: true);
+    }
+  }
+
+  void _resetSessionLocalState({required String targetPage}) {
+    loggedInUser = null;
+    loggedInEmail = null;
+    loggedInUserId = null;
+    loggedInProfilePhotoPath = null;
+    accountType = AccountType.free;
+    _capturedPayload = null;
+    _selectedHistorySession = null;
+    _latestAnalysisResult = null;
+    _latestRankedProducts =
+        ProductMatchingHelper.evaluateCatalogProducts(kCatalogProducts);
+    selectedProduct = kCatalogProducts.first;
+    _redirectAfterLogin = 'beranda';
+    _pageBeforeRekomendasi = 'beranda';
+    _pageBeforeRiwayat = 'profil';
+    _pageBeforePremium = 'hasil';
+    _pageBeforeDetailProduk = 'rekomendasi';
+    bottomNavIndex = 0;
+    currentPage = targetPage;
+  }
+
+  void _handleLogout() {
+    _clearSessionState();
+    setState(() {
+      _resetSessionLocalState(targetPage: 'beranda');
+    });
   }
 
   Future<void> _handleDeleteAccount() async {
     final emailToDelete = _currentUserEmail;
-    await ApiService.deleteAccount(email: emailToDelete);
+    final res = await ApiService.deleteAccount(email: emailToDelete);
+    if (res['success'] != true || res['deletedOnServer'] != true) {
+      throw Exception(
+        res['message'] as String? ??
+            'Gagal menghapus akun di server. Periksa koneksi internet dan coba lagi.',
+      );
+    }
     AccountTierStorage.removeAccountType(emailToDelete);
+    AnalysisHistoryStore.clearForUser(emailToDelete);
+    AppStorageHelper.deleteProfilePhoto(emailToDelete);
     _clearSessionState();
     if (!mounted) return;
     setState(() {
-      loggedInUser = null;
-      loggedInEmail = null;
-      accountType = AccountType.free;
-      _capturedPayload = null;
-      _latestAnalysisResult = const AnalysisResultModel(
-        skinTone: 'Medium',
-        skinToneHex: 0xFF8C6258,
-        undertone: 'Warm',
-        undertoneHex: 0xFFDEC4A1,
-        personalColor: 'Warm Autumn',
-      );
-      selectedProduct = kCatalogProducts.first;
-      _redirectAfterLogin = 'beranda';
-      _pageBeforeRekomendasi = 'beranda';
-      _pageBeforeRiwayat = 'profil';
-      _pageBeforePremium = 'hasil';
-      bottomNavIndex = 0;
-      currentPage = 'login';
+      _resetSessionLocalState(targetPage: 'login');
     });
   }
 
@@ -399,7 +538,7 @@ class _MainMobileShellState extends State<MainMobileShell>
         _pageBeforeRiwayat = currentPage;
       }
 
-      if ((page == 'kamera' || page == 'rekomendasi') && loggedInUser == null) {
+      if (page == 'kamera' && loggedInUser == null) {
         _redirectAfterLogin = page;
         currentPage = 'login';
       } else {
@@ -423,20 +562,25 @@ class _MainMobileShellState extends State<MainMobileShell>
         currentPage = 'kamera';
       } else if (currentPage == 'riwayat') {
         currentPage = (_pageBeforeRiwayat == 'hasil') ? 'hasil' : 'profil';
+      } else if (currentPage == 'detail_riwayat') {
+        currentPage = 'riwayat';
       } else if (currentPage == 'carakerja') {
         currentPage = 'profil';
       } else if (currentPage == 'premium') {
         currentPage = _pageBeforePremium;
       } else if (currentPage == 'rekomendasi') {
         if (_pageBeforeRekomendasi == 'hasil' ||
-            _pageBeforeRekomendasi == 'riwayat') {
+            _pageBeforeRekomendasi == 'riwayat' ||
+            _pageBeforeRekomendasi == 'detail_riwayat') {
           currentPage = _pageBeforeRekomendasi;
         } else {
           currentPage = 'beranda';
           bottomNavIndex = 0;
         }
       } else if (currentPage == 'detail_produk') {
-        currentPage = 'rekomendasi';
+        currentPage = _pageBeforeDetailProduk == 'detail_riwayat'
+            ? 'detail_riwayat'
+            : 'rekomendasi';
       } else if (currentPage == 'profil') {
         currentPage = 'beranda';
         bottomNavIndex = 0;
@@ -512,61 +656,26 @@ class _MainMobileShellState extends State<MainMobileShell>
           ),
           if (isLanding)
             loggedInUser != null
-                ? Row(
-                    children: [
-                      GestureDetector(
-                        onTap: () => navigateTo('profil'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: CocokinColors.bgSoftPink,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Text(
-                            'Halo, $loggedInUser',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: CocokinColors.textBody,
-                            ),
-                          ),
+                ? GestureDetector(
+                    onTap: () => navigateTo('profil'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: CocokinColors.bgSoftPink,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        'Halo, $loggedInUser',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: CocokinColors.textBody,
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            loggedInUser = null;
-                            loggedInEmail = null;
-                            accountType = AccountType.free;
-                            currentPage = 'beranda';
-                            bottomNavIndex = 0;
-                          });
-                          _clearSessionState();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFBEAEA),
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: const Text(
-                            'Keluar',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF9E3A3A),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   )
                 : ElevatedButton(
                     onPressed: () {
@@ -622,6 +731,8 @@ class _MainMobileShellState extends State<MainMobileShell>
         return 'Hasil Analisis';
       case 'riwayat':
         return 'Riwayat Analisis';
+      case 'detail_riwayat':
+        return 'Detail Riwayat';
       case 'rekomendasi':
         return 'Rekomendasi';
       case 'detail_produk':
@@ -637,6 +748,26 @@ class _MainMobileShellState extends State<MainMobileShell>
     }
   }
 
+  Widget _buildRiwayatPage() {
+    return RiwayatPage(
+      userEmail: _currentUserEmail,
+      userId: loggedInUserId,
+      accountType: accountType,
+      activeAnalysisId: _latestAnalysisResult?.analysisId,
+      onGoToRekomendasi: () => navigateTo('rekomendasi'),
+      onNewAnalysis: () => navigateTo('kamera'),
+      onSelectSession: (session) {
+        setState(() {
+          _selectedHistorySession = session;
+          currentPage = 'detail_riwayat';
+        });
+        _saveSessionState();
+      },
+      onUseSessionResult: _useHistorySessionResult,
+      onSessionDeleted: _handleHistorySessionDeleted,
+    );
+  }
+
   Widget buildPageBody() {
     switch (currentPage) {
       case 'beranda':
@@ -644,6 +775,8 @@ class _MainMobileShellState extends State<MainMobileShell>
         return BerandaPage(
           activeTab: _activeLandingTab,
           isLoggedIn: loggedInUser != null,
+          latestAnalysis: _latestAnalysisResult,
+          accountType: accountType,
           onStartAnalysis: () {
             if (loggedInUser != null) {
               navigateTo('kamera');
@@ -652,6 +785,13 @@ class _MainMobileShellState extends State<MainMobileShell>
               navigateTo('login');
             }
           },
+          onOpenHasil: _latestAnalysisResult != null
+              ? () => navigateTo('hasil')
+              : null,
+          onOpenRiwayat: loggedInUser != null
+              ? () => navigateTo('riwayat')
+              : null,
+          onOpenRekomendasi: () => navigateTo('rekomendasi'),
         );
       case 'login':
         return AuthPage(
@@ -682,33 +822,92 @@ class _MainMobileShellState extends State<MainMobileShell>
         return LoadingPage(
           capturePayload: _capturedPayload,
           userEmail: _currentUserEmail,
+          userId: loggedInUserId,
           onFinish: (result) {
             setState(() {
               _latestAnalysisResult = result;
+              _latestRankedProducts =
+                  ProductMatchingHelper.evaluateCatalogProducts(
+                kCatalogProducts,
+                analysis: result,
+              );
             });
             navigateTo('hasil');
           },
         );
       case 'hasil':
+        final activeResult = _latestAnalysisResult;
+        if (activeResult == null) {
+          return KameraPage(
+            onCapture: (payload) {
+              setState(() {
+                _capturedPayload = payload;
+              });
+              navigateTo('loading');
+            },
+          );
+        }
         return HasilPage(
-          analysisResult: _latestAnalysisResult,
+          analysisResult: activeResult,
           userEmail: _currentUserEmail,
+          userId: loggedInUserId,
           accountType: accountType,
           onGoToRekomendasi: () => navigateTo('rekomendasi'),
           onGoToRiwayat: () => navigateTo('riwayat'),
           onUpgradePremium: _openPremiumPage,
         );
       case 'riwayat':
-        return RiwayatPage(
-          userEmail: _currentUserEmail,
-          onGoToRekomendasi: () => navigateTo('rekomendasi'),
-          onNewAnalysis: () => navigateTo('kamera'),
+        return _buildRiwayatPage();
+      case 'detail_riwayat':
+        final activeSession = _selectedHistorySession;
+        if (activeSession == null) {
+          return _buildRiwayatPage();
+        }
+        return DetailRiwayatPage(
+          session: activeSession,
+          accountType: accountType,
+          isActiveSession: _latestAnalysisResult?.analysisId ==
+              activeSession.analysisId,
+          onUpgradePremium: _openPremiumPage,
+          onBackToRiwayat: () => navigateTo('riwayat'),
+          onUseSessionResult: () => _useHistorySessionResult(activeSession),
+          onDeleteSession: () async {
+            final ok = await ApiService.deleteHistory(
+              analysisId: activeSession.analysisId,
+              userId: loggedInUserId,
+              email: _currentUserEmail,
+            );
+            if (!mounted) return;
+            if (ok) {
+              await _handleHistorySessionDeleted(activeSession.analysisId);
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  backgroundColor: CocokinColors.textDark,
+                  content: Text(
+                    'Riwayat analisis berhasil dihapus.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  duration: Duration(seconds: 2),
+                ),
+              );
+            }
+          },
+          onSelectProduct: (prod) {
+            setState(() {
+              selectedProduct = prod;
+              _pageBeforeDetailProduk = 'detail_riwayat';
+              currentPage = 'detail_produk';
+            });
+            _saveSessionState();
+          },
         );
       case 'rekomendasi':
         return RekomendasiPage(
           analysisResult: _latestAnalysisResult,
           accountType: accountType,
           onUpgradePremium: _openPremiumPage,
+          onStartAnalysis: () => navigateTo('kamera'),
           onRankedProductsLoaded: (ranked) {
             _latestRankedProducts = ranked;
           },
@@ -724,23 +923,32 @@ class _MainMobileShellState extends State<MainMobileShell>
             }
             setState(() {
               selectedProduct = prod;
+              _pageBeforeDetailProduk = 'rekomendasi';
               currentPage = 'detail_produk';
             });
             _saveSessionState();
           },
         );
       case 'detail_produk':
-        final allowedDetail = canAccessProduct(
-          selectedProduct,
-          _latestRankedProducts,
-          accountType: accountType,
-          maxPerCategory: 2,
-        );
+        final allowedDetail = _pageBeforeDetailProduk == 'detail_riwayat'
+            ? true
+            : canAccessProduct(
+                selectedProduct,
+                _latestRankedProducts,
+                accountType: accountType,
+                maxPerCategory: 2,
+              );
         return DetailProdukPage(
           product: selectedProduct,
           isAccessAllowed: allowedDetail,
+          hasAnalysis: _latestAnalysisResult != null ||
+              _pageBeforeDetailProduk == 'detail_riwayat',
           onUpgradePremium: _openPremiumPage,
-          onBackToRekomendasi: () => navigateTo('rekomendasi'),
+          onBackToRekomendasi: () => navigateTo(
+            _pageBeforeDetailProduk == 'detail_riwayat'
+                ? 'detail_riwayat'
+                : 'rekomendasi',
+          ),
         );
       case 'premium':
         return PremiumPage(
@@ -752,26 +960,19 @@ class _MainMobileShellState extends State<MainMobileShell>
         return ProfilPage(
           userName: loggedInUser,
           userEmail: loggedInUser != null ? _currentUserEmail : null,
+          profilePhotoPath: loggedInProfilePhotoPath,
           isPremium: isPremiumUser,
           onLogin: () {
             _redirectAfterLogin = 'profil';
             navigateTo('login');
           },
-          onLogout: () {
-            setState(() {
-              loggedInUser = null;
-              loggedInEmail = null;
-              accountType = AccountType.free;
-              currentPage = 'beranda';
-              bottomNavIndex = 0;
-            });
-            _clearSessionState();
-          },
+          onLogout: _handleLogout,
           onOpenRiwayat: () => navigateTo('riwayat'),
           onOpenCaraKerja: () => navigateTo('carakerja'),
           onOpenPremiumPage: _openPremiumPage,
           onUnlockPremium: _performUpgradePremium,
           onDeleteAccount: _handleDeleteAccount,
+          onProfileUpdated: _handleProfileUpdated,
         );
       default:
         return BerandaPage(
@@ -831,6 +1032,7 @@ class _MainMobileShellState extends State<MainMobileShell>
             label: 'Akun',
             active: currentPage == 'profil' ||
                 currentPage == 'riwayat' ||
+                currentPage == 'detail_riwayat' ||
                 currentPage == 'carakerja' ||
                 currentPage == 'login' ||
                 currentPage == 'daftar',

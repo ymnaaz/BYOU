@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 import '../models/product_model.dart';
 import '../halaman/rekomendasi_page.dart';
+import 'analysis_history_store.dart';
+import 'password_security_helper.dart';
 
 /// Service penghubung aplikasi Flutter dengan:
 /// 1. Local Dart Backend (`http://<serverHost>:5000/api`)
@@ -89,12 +91,37 @@ class ApiService {
           };
         }
         final user = rows.first as Map<String, dynamic>;
-        if (user['password'] != password) {
+        final storedPassword = user['password'] as String? ?? '';
+        if (!PasswordSecurityHelper.verifyPassword(password, storedPassword)) {
           return {
             'success': false,
             'message':
                 'Password yang kamu masukkan salah. Silakan periksa kembali.',
           };
+        }
+
+        // Auto-migrasi password plaintext lama di Supabase ke format hash salted
+        if (PasswordSecurityHelper.needsRehash(storedPassword)) {
+          try {
+            final upgradeReq = await client.patchUrl(
+              Uri.parse(
+                '$restBaseUrl/pengguna?email=eq.${Uri.encodeComponent(cleanEmail)}',
+              ),
+            );
+            _attachSupabaseHeaders(
+              upgradeReq.headers,
+              prefer: 'return=minimal',
+            );
+            upgradeReq.add(
+              utf8.encode(
+                jsonEncode({
+                  'password': PasswordSecurityHelper.hashPassword(password),
+                }),
+              ),
+            );
+            final upgradeRes = await upgradeReq.close();
+            await upgradeRes.drain<void>();
+          } catch (_) {}
         }
 
         return {
@@ -110,23 +137,10 @@ class ApiService {
       }
     } catch (_) {}
 
-    // C. Fallback akun demo lokal jika server belum nyala
-    if (cleanEmail == 'yumna@gmail.com' && password == 'password123') {
-      return {
-        'success': true,
-        'user': {
-          'id': 'usr-1',
-          'name': 'Yumna',
-          'email': 'yumna@gmail.com',
-          'role': 'user',
-          'isPremium': false,
-        },
-      };
-    }
-
     return {
       'success': false,
-      'message': 'Gagal terhubung ke server. Periksa koneksi atau jalankan backend.',
+      'message':
+          'Gagal terhubung ke server. Periksa koneksi atau jalankan backend.',
     };
   }
 
@@ -190,7 +204,7 @@ class ApiService {
           jsonEncode({
             'nama': name.trim(),
             'email': cleanEmail,
-            'password': password,
+            'password': PasswordSecurityHelper.hashPassword(password),
             'role': role,
             'status_premium': false,
           }),
@@ -250,20 +264,10 @@ class ApiService {
       };
     }
 
-    // A. Coba panggil endpoint Supabase Auth Password Recovery (/auth/v1/recover)
-    try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 4);
-      final req = await client.postUrl(
-        Uri.parse('$supabaseUrl/auth/v1/recover'),
-      );
-      _attachSupabaseHeaders(req.headers);
-      req.add(utf8.encode(jsonEncode({'email': cleanEmail})));
-      final res = await req.close();
-      await res.drain<void>();
-    } catch (_) {}
+    bool supabaseUserFound = false;
+    bool supabaseRecoverySent = false;
 
-    // B. Cek keberadaan email di tabel pengguna Supabase Cloud
+    // A. Cek keberadaan email di tabel pengguna Supabase Cloud
     try {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 4);
@@ -282,8 +286,26 @@ class ApiService {
             'message': 'Email tersebut belum terdaftar di sistem Cocokin.',
           };
         }
+        supabaseUserFound = true;
       }
     } catch (_) {}
+
+    // B. Jika terdaftar di Supabase, kirim permintaan recovery ke Supabase Auth (/auth/v1/recover)
+    if (supabaseUserFound) {
+      try {
+        final client = HttpClient();
+        client.connectionTimeout = const Duration(seconds: 4);
+        final req = await client.postUrl(
+          Uri.parse('$supabaseUrl/auth/v1/recover'),
+        );
+        _attachSupabaseHeaders(req.headers);
+        req.add(utf8.encode(jsonEncode({'email': cleanEmail})));
+        final res = await req.close();
+        await res.drain<void>();
+        supabaseRecoverySent =
+            res.statusCode == 200 || res.statusCode == 204;
+      } catch (_) {}
+    }
 
     // C. Coba Local Dart Backend jika berjalan
     try {
@@ -301,10 +323,18 @@ class ApiService {
       }
     } catch (_) {}
 
+    if (supabaseRecoverySent) {
+      return {
+        'success': true,
+        'message':
+            'Permintaan reset password untuk $cleanEmail telah dikirim melalui layanan autentikasi. Silakan cek kotak masuk email kamu untuk tautan pembaruan password.',
+      };
+    }
+
     return {
-      'success': true,
+      'success': false,
       'message':
-          'Permintaan reset password untuk $cleanEmail telah dikirim melalui layanan autentikasi. Silakan cek kotak masuk email kamu untuk tautan pembaruan password.',
+          'Gagal mengirim permintaan reset password. Periksa koneksi internet dan coba lagi.',
     };
   }
 
@@ -327,6 +357,12 @@ class ApiService {
         'message': 'Password baru minimal 8 karakter.',
       };
     }
+    if (newPassword == oldPassword) {
+      return {
+        'success': false,
+        'message': 'Password baru tidak boleh sama dengan password lama.',
+      };
+    }
 
     // A. Coba di Supabase Cloud (tabel pengguna)
     try {
@@ -343,7 +379,11 @@ class ApiService {
         final rows = jsonDecode(body) as List;
         if (rows.isNotEmpty) {
           final user = rows.first as Map<String, dynamic>;
-          if (user['password'] != oldPassword) {
+          final storedPassword = user['password'] as String? ?? '';
+          if (!PasswordSecurityHelper.verifyPassword(
+            oldPassword,
+            storedPassword,
+          )) {
             return {
               'success': false,
               'message': 'Password lama yang kamu masukkan tidak sesuai.',
@@ -355,7 +395,13 @@ class ApiService {
           );
           final patchReq = await client.patchUrl(patchUri);
           _attachSupabaseHeaders(patchReq.headers, prefer: 'return=minimal');
-          patchReq.add(utf8.encode(jsonEncode({'password': newPassword})));
+          patchReq.add(
+            utf8.encode(
+              jsonEncode({
+                'password': PasswordSecurityHelper.hashPassword(newPassword),
+              }),
+            ),
+          );
           final patchRes = await patchReq.close();
           if (patchRes.statusCode == 200 || patchRes.statusCode == 204) {
             // Sinkronkan juga ke Local Backend jika menyala
@@ -503,10 +549,118 @@ class ApiService {
       }
     } catch (_) {}
 
+    if (!deletedOnServer) {
+      return {
+        'success': false,
+        'deletedOnServer': false,
+        'message':
+            'Gagal menghapus akun di server. Periksa koneksi internet dan coba lagi.',
+      };
+    }
+
     return {
       'success': true,
-      'deletedOnServer': deletedOnServer,
+      'deletedOnServer': true,
       'message': 'Akun kamu telah dihapus secara permanen.',
+    };
+  }
+
+  /// 2d-b. Perbarui Nama & Email Profil Pengguna (Supabase & Local Backend)
+  static Future<Map<String, dynamic>> updateUserProfile({
+    required String currentEmail,
+    required String newName,
+    required String newEmail,
+  }) async {
+    final cleanCurrent = currentEmail.trim().toLowerCase();
+    final cleanName = newName.trim();
+    final cleanNew = newEmail.trim().toLowerCase();
+
+    if (cleanName.isEmpty || cleanNew.isEmpty) {
+      return {
+        'success': false,
+        'message': 'Nama dan email wajib diisi.',
+      };
+    }
+    if (!isValidEmail(cleanNew)) {
+      return {
+        'success': false,
+        'message': 'Format email tidak valid (contoh: nama@gmail.com).',
+      };
+    }
+
+    bool updatedOnServer = false;
+
+    // A. Coba perbarui di Supabase Cloud (tabel pengguna)
+    try {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 4);
+
+      if (cleanNew != cleanCurrent) {
+        final checkUri = Uri.parse(
+          '$restBaseUrl/pengguna?email=eq.${Uri.encodeComponent(cleanNew)}&select=id_pengguna',
+        );
+        final checkReq = await client.getUrl(checkUri);
+        _attachSupabaseHeaders(checkReq.headers);
+        final checkRes = await checkReq.close();
+        if (checkRes.statusCode == 200) {
+          final checkBody = await checkRes.transform(utf8.decoder).join();
+          final rows = jsonDecode(checkBody) as List;
+          if (rows.isNotEmpty) {
+            return {
+              'success': false,
+              'message': 'Email baru sudah digunakan akun lain.',
+            };
+          }
+        }
+      }
+
+      final patchUri = Uri.parse(
+        '$restBaseUrl/pengguna?email=eq.${Uri.encodeComponent(cleanCurrent)}',
+      );
+      final patchReq = await client.patchUrl(patchUri);
+      _attachSupabaseHeaders(patchReq.headers, prefer: 'return=minimal');
+      patchReq.add(
+        utf8.encode(jsonEncode({'nama': cleanName, 'email': cleanNew})),
+      );
+      final patchRes = await patchReq.close();
+      await patchRes.drain<void>();
+      if (patchRes.statusCode == 200 || patchRes.statusCode == 204) {
+        updatedOnServer = true;
+      }
+    } catch (_) {}
+
+    // B. Coba sinkronkan juga ke Local Dart Backend
+    try {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 2);
+      final req = await client.patchUrl(Uri.parse('$localBackendUrl/profile'));
+      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      req.add(
+        utf8.encode(
+          jsonEncode({
+            'currentEmail': cleanCurrent,
+            'name': cleanName,
+            'email': cleanNew,
+          }),
+        ),
+      );
+      final res = await req.close();
+      final body = await res.transform(utf8.decoder).join();
+      if (res.statusCode == 200) {
+        updatedOnServer = true;
+      } else if (res.statusCode == 400 || res.statusCode == 409) {
+        return jsonDecode(body) as Map<String, dynamic>;
+      }
+    } catch (_) {}
+
+    return {
+      'success': true,
+      'updatedOnServer': updatedOnServer,
+      'message': 'Profil berhasil diperbarui.',
+      'user': {
+        'name': cleanName,
+        'email': cleanNew,
+      },
     };
   }
 
@@ -542,9 +696,15 @@ class ApiService {
     String imagePath, {
     Uint8List? imageBytes,
     String? sampleKey,
+    String? analysisId,
     String email = 'yumna@gmail.com',
     String preset = 'Warm Autumn',
   }) async {
+    final effectiveAnalysisId =
+        (analysisId != null && analysisId.trim().isNotEmpty)
+            ? analysisId.trim()
+            : AnalysisHistoryStore.generateAnalysisId();
+
     String? base64Img;
     if (imageBytes != null && imageBytes.isNotEmpty) {
       base64Img = base64Encode(imageBytes);
@@ -557,6 +717,7 @@ class ApiService {
     }
 
     final payload = {
+      'analysisId': effectiveAnalysisId,
       'image': imagePath.isNotEmpty ? imagePath : 'kamera_wajah.png',
       'imagePath': imagePath,
       'imageBase64': base64Img,
@@ -579,7 +740,7 @@ class ApiService {
         if (decoded['success'] == true && decoded['result'] != null) {
           return AnalysisResultModel.fromJson(
             Map<String, dynamic>.from(decoded['result'] as Map),
-          );
+          ).copyWith(analysisId: effectiveAnalysisId);
         }
       }
     } catch (_) {}
@@ -596,17 +757,20 @@ class ApiService {
         final body = await res.transform(utf8.decoder).join();
         final decoded = jsonDecode(body) as Map<String, dynamic>;
         if (decoded['success'] == true || decoded['status'] == 'success') {
-          return AnalysisResultModel.fromJson(decoded);
+          return AnalysisResultModel.fromJson(decoded)
+              .copyWith(analysisId: effectiveAnalysisId);
         }
       }
     } catch (_) {}
 
     // 3. Fallback ke analisis RGB lokal langsung di Dart jika foto bytes tersedia
     if (imageBytes != null && imageBytes.isNotEmpty) {
-      return _localFallbackFromBytes(imageBytes);
+      return _localFallbackFromBytes(imageBytes)
+          .copyWith(analysisId: effectiveAnalysisId);
     }
 
-    return const AnalysisResultModel(
+    return AnalysisResultModel(
+      analysisId: effectiveAnalysisId,
       skinTone: 'Medium',
       skinToneHex: 0xFF8C6258,
       undertone: 'Warm',
@@ -614,6 +778,76 @@ class ApiService {
       personalColor: 'Warm Autumn',
       isPremiumLocked: true,
     );
+  }
+
+  /// 3b. Upload Foto Analisis ke Supabase Storage (`analysis-images/{userKey}/{analysisId}.jpg`)
+  /// Mengembalikan `photo_url` publik bila berhasil, atau `null` jika bucket/jaringan tidak tersedia.
+  static Future<String?> uploadAnalysisPhoto({
+    required String userKey,
+    required String analysisId,
+    required Uint8List bytes,
+  }) async {
+    if (bytes.isEmpty) return null;
+    final safeUser = AnalysisHistoryStore.sanitizePathSegment(userKey);
+    final safeAnalysis = AnalysisHistoryStore.sanitizePathSegment(analysisId);
+    final objectPath = '$safeUser/$safeAnalysis.jpg';
+
+    try {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 6);
+      final uploadUri = Uri.parse(
+        '$supabaseUrl/storage/v1/object/analysis-images/$objectPath',
+      );
+      final req = await client.postUrl(uploadUri);
+      req.headers.set('apikey', supabaseAnonKey);
+      req.headers
+          .set(HttpHeaders.authorizationHeader, 'Bearer $supabaseAnonKey');
+      req.headers.set(HttpHeaders.contentTypeHeader, 'image/jpeg');
+      req.headers.set('x-upsert', 'true');
+      req.add(bytes);
+
+      final res = await req.close();
+      await res.drain<void>();
+      if (res.statusCode == 200 || res.statusCode == 201) {
+        return '$supabaseUrl/storage/v1/object/public/analysis-images/$objectPath';
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Helper internal: mencari `id_pengguna` numerik di Supabase berdasarkan `userId` atau `email`
+  /// agar tidak pernah jatuh ke nilai hardcoded `1`.
+  static Future<int?> _resolveSupabaseUserId({
+    dynamic userId,
+    String? email,
+  }) async {
+    if (userId is int && userId > 0) return userId;
+    if (userId is String) {
+      final parsed = int.tryParse(userId.trim());
+      if (parsed != null && parsed > 0) return parsed;
+    }
+
+    final cleanEmail = (email ?? '').trim().toLowerCase();
+    if (cleanEmail.isEmpty) return null;
+
+    try {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 4);
+      final uri = Uri.parse(
+        '$restBaseUrl/pengguna?email=eq.${Uri.encodeComponent(cleanEmail)}&select=id_pengguna',
+      );
+      final req = await client.getUrl(uri);
+      _attachSupabaseHeaders(req.headers);
+      final res = await req.close();
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final rows = jsonDecode(body) as List;
+        if (rows.isNotEmpty) {
+          return (rows.first['id_pengguna'] as num?)?.toInt();
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   static AnalysisResultModel _localFallbackFromBytes(Uint8List bytes) {
@@ -642,20 +876,62 @@ class ApiService {
     );
   }
 
-  /// 4. Simpan Hasil Analisis ke Riwayat (Local Backend & Supabase)
+  /// 4. Simpan Sesi Hasil Analisis ke Riwayat secara Idempoten (`1 analysisId = 1 sesi`)
   static Future<bool> saveHistory({
-    int userId = 1,
+    String? analysisId,
+    dynamic userId,
     String email = 'yumna@gmail.com',
+    String? photoUrl,
+    String? localPhotoPath,
+    String? createdAt,
     String skinTone = 'Medium',
     int? skinToneHex,
     String undertone = 'Warm',
     int? undertoneHex,
     String personalColor = 'Warm Autumn',
     List<Map<String, dynamic>>? palette,
+    List<AnalysisRecommendationRef>? recommendations,
     String karakteristik =
         'Palet warna hangat dengan nuansa earthy yang serasi dengan kulitmu.',
   }) async {
-    // A. Simpan ke Local Dart Backend
+    final cleanEmail = email.trim().toLowerCase();
+    final effectiveAnalysisId =
+        (analysisId != null && analysisId.trim().isNotEmpty)
+            ? analysisId.trim()
+            : AnalysisHistoryStore.generateAnalysisId();
+    final effectiveDate = (createdAt != null && createdAt.trim().isNotEmpty)
+        ? createdAt.trim()
+        : AnalysisHistoryStore.formatTimestamp(DateTime.now());
+
+    final session = AnalysisHistorySession(
+      analysisId: effectiveAnalysisId,
+      userEmail: cleanEmail,
+      userId: userId?.toString(),
+      photoUrl: photoUrl,
+      localPhotoPath: localPhotoPath,
+      skinTone: skinTone,
+      skinToneHex: skinToneHex ?? 0xFF8C6258,
+      undertone: undertone,
+      undertoneHex: undertoneHex ?? 0xFFDEC4A1,
+      personalColor: personalColor,
+      summary: karakteristik,
+      palette: palette ??
+          const [
+            {'name': 'Deep Espresso', 'hex': 0xFF6B381B},
+            {'name': 'Warm Caramel', 'hex': 0xFFC6946E},
+            {'name': 'Soft Sand Peach', 'hex': 0xFFE1BBA0},
+            {'name': 'Muted Sage Olive', 'hex': 0xFF8EAE86},
+          ],
+      createdAt: effectiveDate,
+      recommendations: recommendations ?? const [],
+    );
+
+    // 0. Simpan secara idempoten ke penyimpanan lokal persisten
+    AnalysisHistoryStore.upsertSession(session);
+
+    bool syncedRemote = false;
+
+    // A. Simpan secara idempoten ke Local Dart Backend
     try {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 2);
@@ -664,7 +940,10 @@ class ApiService {
       req.add(
         utf8.encode(
           jsonEncode({
-            'email': email,
+            'analysisId': effectiveAnalysisId,
+            'email': cleanEmail,
+            'photoUrl': photoUrl,
+            'createdAt': effectiveDate,
             'skinTone': skinTone,
             'skinToneHex': skinToneHex,
             'undertone': undertone,
@@ -672,53 +951,95 @@ class ApiService {
             'personalColor': personalColor,
             'palette': palette,
             'summary': karakteristik,
+            if (recommendations != null)
+              'recommendations':
+                  recommendations.map((r) => r.toJson()).toList(),
           }),
         ),
       );
       final res = await req.close();
+      await res.drain<void>();
       if (res.statusCode == 201 || res.statusCode == 200) {
-        return true;
+        syncedRemote = true;
       }
     } catch (_) {}
 
-    // B. Simpan ke Supabase Cloud
+    // B. Simpan ke Supabase Cloud (`analisis_wajah`) menggunakan id_pengguna asli + cek duplikat
     try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 4);
-      final request = await client.postUrl(
-        Uri.parse('$restBaseUrl/analisis_wajah'),
+      final resolvedUserId = await _resolveSupabaseUserId(
+        userId: userId,
+        email: cleanEmail,
       );
-      _attachSupabaseHeaders(request.headers, prefer: 'return=minimal');
-      request.add(
-        utf8.encode(
-          jsonEncode({
-            'id_pengguna': userId,
-            'skin_tone': skinTone,
-            'undertone': undertone,
-            'personal_color': personalColor,
-            'karakteristik': karakteristik,
-          }),
-        ),
-      );
+      if (resolvedUserId != null) {
+        final client = HttpClient();
+        client.connectionTimeout = const Duration(seconds: 4);
+        final fotoRef = (photoUrl != null && photoUrl.isNotEmpty)
+            ? photoUrl
+            : effectiveAnalysisId;
 
-      final response = await request.close();
-      return response.statusCode == 201 || response.statusCode == 200;
-    } catch (_) {
-      return false;
-    }
+        // Cegah duplikasi di Supabase untuk analysisId yang sama
+        bool alreadyExistsOnSupabase = false;
+        try {
+          final checkUri = Uri.parse(
+            '$restBaseUrl/analisis_wajah?id_pengguna=eq.$resolvedUserId&foto_wajah=eq.${Uri.encodeComponent(fotoRef)}&select=id_analisis',
+          );
+          final checkReq = await client.getUrl(checkUri);
+          _attachSupabaseHeaders(checkReq.headers);
+          final checkRes = await checkReq.close();
+          if (checkRes.statusCode == 200) {
+            final checkBody = await checkRes.transform(utf8.decoder).join();
+            final rows = jsonDecode(checkBody) as List;
+            alreadyExistsOnSupabase = rows.isNotEmpty;
+          }
+        } catch (_) {}
+
+        if (alreadyExistsOnSupabase) {
+          syncedRemote = true;
+        } else {
+          final request = await client.postUrl(
+            Uri.parse('$restBaseUrl/analisis_wajah'),
+          );
+          _attachSupabaseHeaders(request.headers, prefer: 'return=minimal');
+          request.add(
+            utf8.encode(
+              jsonEncode({
+                'id_pengguna': resolvedUserId,
+                'foto_wajah': fotoRef,
+                'skin_tone': skinTone,
+                'undertone': undertone,
+                'personal_color': personalColor,
+                'karakteristik': karakteristik,
+              }),
+            ),
+          );
+
+          final response = await request.close();
+          await response.drain<void>();
+          if (response.statusCode == 201 || response.statusCode == 200) {
+            syncedRemote = true;
+          }
+        }
+      }
+    } catch (_) {}
+
+    return syncedRemote || AnalysisHistoryStore.hasSession(cleanEmail, effectiveAnalysisId);
   }
 
-  /// 5. Ambil Riwayat Analisis (Local Backend & Supabase)
-  static Future<List<Map<String, dynamic>>> fetchHistory({
-    int? userId,
+  /// 5. Ambil Daftar Sesi Riwayat Analisis Terstruktur (Terisolasi per Pengguna & Bebas Duplikasi)
+  static Future<List<AnalysisHistorySession>> fetchHistorySessions({
+    dynamic userId,
     String? email,
   }) async {
+    final cleanEmail = (email ?? '').trim().toLowerCase();
+    final remoteSessions = <AnalysisHistorySession>[];
+
     // A. Ambil dari Local Dart Backend
     try {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 2);
-      final emailQuery =
-          email != null ? '?email=${Uri.encodeComponent(email)}' : '';
+      final emailQuery = cleanEmail.isNotEmpty
+          ? '?email=${Uri.encodeComponent(cleanEmail)}'
+          : '';
       final req = await client.getUrl(
         Uri.parse('$localBackendUrl/history$emailQuery'),
       );
@@ -728,31 +1049,138 @@ class ApiService {
         final decoded = jsonDecode(body) as Map<String, dynamic>;
         final hist = decoded['history'] as List?;
         if (hist != null) {
-          return hist.cast<Map<String, dynamic>>();
+          for (final item in hist.whereType<Map>()) {
+            remoteSessions.add(
+              AnalysisHistorySession.fromJson(Map<String, dynamic>.from(item)),
+            );
+          }
         }
       }
     } catch (_) {}
 
-    // B. Ambil dari Supabase Cloud
+    // B. Ambil dari Supabase Cloud (hanya jika id_pengguna berhasil diresolusi, tidak pernah tanpa filter)
+    if (remoteSessions.isEmpty) {
+      try {
+        final resolvedUserId = await _resolveSupabaseUserId(
+          userId: userId,
+          email: cleanEmail,
+        );
+        if (resolvedUserId != null) {
+          final client = HttpClient();
+          client.connectionTimeout = const Duration(seconds: 4);
+          final uri = Uri.parse(
+            '$restBaseUrl/analisis_wajah?id_pengguna=eq.$resolvedUserId&select=*&order=tanggal_analisis.desc',
+          );
+          final request = await client.getUrl(uri);
+          _attachSupabaseHeaders(request.headers);
+          final response = await request.close();
+
+          if (response.statusCode == 200) {
+            final body = await response.transform(utf8.decoder).join();
+            final data = jsonDecode(body) as List;
+            for (final item in data.whereType<Map>()) {
+              final rawMap = Map<String, dynamic>.from(item);
+              if (cleanEmail.isNotEmpty) {
+                rawMap['userEmail'] = cleanEmail;
+              }
+              // Ekstrak analysisId bila tersimpan di foto_wajah (baik URL Storage maupun ID mentah)
+              final foto = rawMap['foto_wajah']?.toString() ?? '';
+              final match = RegExp(r'(anl_[A-Za-z0-9_]+)').firstMatch(foto);
+              if (match != null) {
+                rawMap['analysisId'] = match.group(1);
+              }
+              if (!foto.startsWith('http://') && !foto.startsWith('https://')) {
+                rawMap.remove('foto_wajah');
+              }
+              remoteSessions.add(AnalysisHistorySession.fromJson(rawMap));
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    // C. Gabungkan dengan penyimpanan sesi lokal tanpa duplikasi
+    final localSessions = cleanEmail.isNotEmpty
+        ? AnalysisHistoryStore.getSessionsForUser(cleanEmail)
+        : const <AnalysisHistorySession>[];
+
+    return AnalysisHistoryStore.mergeAndDeduplicate(
+      remoteSessions: remoteSessions,
+      localSessions: localSessions,
+    );
+  }
+
+  /// 5b. Wrapper kompatibilitas untuk mengambil riwayat dalam bentuk `List<Map<String, dynamic>>`
+  static Future<List<Map<String, dynamic>>> fetchHistory({
+    dynamic userId,
+    String? email,
+  }) async {
+    final sessions = await fetchHistorySessions(userId: userId, email: email);
+    return sessions.map((s) => s.toJson()).toList();
+  }
+
+  /// 5c. Hapus Satu Sesi Riwayat Analisis (Lokal, Local Backend, & Supabase)
+  static Future<bool> deleteHistory({
+    required String analysisId,
+    dynamic userId,
+    String? email,
+  }) async {
+    final cleanId = analysisId.trim();
+    if (cleanId.isEmpty) return false;
+    final cleanEmail = (email ?? '').trim().toLowerCase();
+
+    // 1. Hapus dari penyimpanan sesi lokal
+    bool deletedLocally = false;
+    if (cleanEmail.isNotEmpty) {
+      deletedLocally = AnalysisHistoryStore.deleteSession(cleanEmail, cleanId);
+    }
+
+    bool deletedRemote = false;
+
+    // 2. Hapus dari Local Dart Backend
     try {
       final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 4);
-      final filter = userId != null ? 'id_pengguna=eq.$userId&' : '';
-      final uri = Uri.parse(
-        '$restBaseUrl/analisis_wajah?${filter}select=*&order=tanggal_analisis.desc',
+      client.connectionTimeout = const Duration(seconds: 2);
+      final req = await client.deleteUrl(
+        Uri.parse('$localBackendUrl/history?id=${Uri.encodeComponent(cleanId)}'),
       );
-      final request = await client.getUrl(uri);
-      _attachSupabaseHeaders(request.headers);
-      final response = await request.close();
-
-      if (response.statusCode == 200) {
-        final body = await response.transform(utf8.decoder).join();
-        final data = jsonDecode(body) as List;
-        return data.cast<Map<String, dynamic>>();
+      final res = await req.close();
+      await res.drain<void>();
+      if (res.statusCode == 200) {
+        deletedRemote = true;
       }
     } catch (_) {}
 
-    return [];
+    // 3. Hapus dari Supabase Cloud (`analisis_wajah`)
+    try {
+      final resolvedUserId = await _resolveSupabaseUserId(
+        userId: userId,
+        email: cleanEmail,
+      );
+      if (resolvedUserId != null) {
+        final client = HttpClient();
+        client.connectionTimeout = const Duration(seconds: 4);
+
+        final numericId = int.tryParse(cleanId);
+        final Uri delUri = numericId != null
+            ? Uri.parse(
+                '$restBaseUrl/analisis_wajah?id_pengguna=eq.$resolvedUserId&id_analisis=eq.$numericId',
+              )
+            : Uri.parse(
+                '$restBaseUrl/analisis_wajah?id_pengguna=eq.$resolvedUserId&foto_wajah=like.${Uri.encodeComponent('*$cleanId*')}',
+              );
+
+        final req = await client.deleteUrl(delUri);
+        _attachSupabaseHeaders(req.headers, prefer: 'return=minimal');
+        final res = await req.close();
+        await res.drain<void>();
+        if (res.statusCode == 200 || res.statusCode == 204) {
+          deletedRemote = true;
+        }
+      }
+    } catch (_) {}
+
+    return deletedLocally || deletedRemote;
   }
 
   /// 6. Buka Kunci Fitur Premium (Mendukung userId int maupun email String)
@@ -865,7 +1293,8 @@ class ApiService {
                           ? 'cushion'
                           : 'lip',
               'description': row['deskripsi'] ?? 'Produk kecantikan pilihan.',
-              'whyMatch': 'Direkomendasikan khusus untuk karakteristik dan rona kulitmu.',
+              'whyMatch': '',
+              'imageName': row['gambar'] ?? '',
               'allShades': shadesList.map((s) {
                 final hStr = (s['kode_warna'] as String? ?? '#B6634B').replaceAll('#', '');
                 final cHex = 0xFF000000 | (int.tryParse(hStr, radix: 16) ?? 0xB6634B);

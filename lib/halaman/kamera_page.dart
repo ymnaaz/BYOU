@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../main.dart';
+import '../services/analysis_history_store.dart';
 import '../services/api_service.dart';
 import '../services/camera_image_helper.dart';
 
@@ -13,6 +14,37 @@ enum CameraPermissionStatus {
   denied,
   permanentlyDenied,
   unavailable,
+}
+
+/// Menentukan status izin kamera secara deterministik berdasarkan status native Android,
+/// flag `shouldShowRequestPermissionRationale`, kode error plugin kamera, serta jumlah penolakan.
+CameraPermissionStatus resolveCameraPermissionStatus({
+  required bool granted,
+  bool? shouldShowRationale,
+  String errorCode = '',
+  int deniedCount = 0,
+}) {
+  if (granted) {
+    return CameraPermissionStatus.granted;
+  }
+
+  final code = errorCode.toLowerCase();
+  if (code.contains('withoutprompt') || code.contains('restricted')) {
+    return CameraPermissionStatus.permanentlyDenied;
+  }
+
+  if (shouldShowRationale != null) {
+    if (shouldShowRationale) {
+      return CameraPermissionStatus.denied;
+    }
+    if (deniedCount >= 1) {
+      return CameraPermissionStatus.permanentlyDenied;
+    }
+  }
+
+  return deniedCount >= 2
+      ? CameraPermissionStatus.permanentlyDenied
+      : CameraPermissionStatus.denied;
 }
 
 /// Menentukan indeks kamera tujuan saat pengguna menekan tombol switch (Depan <-> Belakang).
@@ -37,12 +69,14 @@ int findSwitchedCameraIndex(
 }
 
 class KameraCapturePayload {
+  final String? analysisId;
   final String imagePath;
   final Uint8List? imageBytes;
   final String sampleKey;
   final String label;
 
   const KameraCapturePayload({
+    this.analysisId,
     required this.imagePath,
     this.imageBytes,
     this.sampleKey = 'sample_medium_warm',
@@ -145,6 +179,17 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
     }
   }
 
+  Future<bool?> _checkNativeCameraRationale() async {
+    if (kIsWeb) return null;
+    try {
+      final result = await _permissionChannel
+          .invokeMethod<bool>('shouldShowCameraRationale');
+      return result;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _openAppSettings() async {
     _openedSettings = true;
     try {
@@ -182,6 +227,19 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
     if (granted == true) {
       _permissionDeniedCount = 0;
       await _initLiveCamera(cameraIndex: _selectedCameraIdx);
+      return;
+    }
+    if (granted == false) {
+      final rationale = await _checkNativeCameraRationale();
+      if (!mounted) return;
+      final nextStatus = resolveCameraPermissionStatus(
+        granted: false,
+        shouldShowRationale: rationale,
+        deniedCount: _permissionDeniedCount > 0 ? _permissionDeniedCount : 1,
+      );
+      setState(() {
+        _permissionStatus = nextStatus;
+      });
     }
   }
 
@@ -256,15 +314,18 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
 
       if (isPermDenied) {
         _permissionDeniedCount++;
-        final isPermanent = code.contains('withoutprompt') ||
-            code.contains('restricted') ||
-            _permissionDeniedCount >= 2;
+        final rationale = await _checkNativeCameraRationale();
+        if (!mounted) return;
+        final nextStatus = resolveCameraPermissionStatus(
+          granted: false,
+          shouldShowRationale: rationale,
+          errorCode: e.code,
+          deniedCount: _permissionDeniedCount,
+        );
         setState(() {
           _isCameraInitialized = false;
           _isInitializingCamera = false;
-          _permissionStatus = isPermanent
-              ? CameraPermissionStatus.permanentlyDenied
-              : CameraPermissionStatus.denied;
+          _permissionStatus = nextStatus;
         });
       } else {
         setState(() {
@@ -702,6 +763,7 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
               onPressed: () {
                 widget.onCapture(
                   KameraCapturePayload(
+                    analysisId: AnalysisHistoryStore.generateAnalysisId(),
                     imagePath: _selectedPath.isNotEmpty
                         ? _selectedPath
                         : 'kamera_wajah.png',

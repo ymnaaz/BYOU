@@ -1,17 +1,35 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../main.dart';
+import '../models/product_model.dart';
 import '../services/api_service.dart';
+import '../services/premium_access_helper.dart';
 
 class RiwayatPage extends StatefulWidget {
   final String userEmail;
+  final String? userId;
+  final AccountType accountType;
+  final String? activeAnalysisId;
   final VoidCallback onGoToRekomendasi;
   final VoidCallback onNewAnalysis;
+  final ValueChanged<AnalysisHistorySession>? onSelectSession;
+  final ValueChanged<AnalysisHistorySession>? onUseSessionResult;
+  final ValueChanged<String>? onSessionDeleted;
+  final List<AnalysisHistorySession>? initialSessions;
 
   const RiwayatPage({
     super.key,
     required this.userEmail,
+    this.userId,
+    this.accountType = AccountType.free,
+    this.activeAnalysisId,
     required this.onGoToRekomendasi,
     required this.onNewAnalysis,
+    this.onSelectSession,
+    this.onUseSessionResult,
+    this.onSessionDeleted,
+    this.initialSessions,
   });
 
   @override
@@ -19,17 +37,26 @@ class RiwayatPage extends StatefulWidget {
 }
 
 class _RiwayatPageState extends State<RiwayatPage> {
-  List<Map<String, dynamic>> _historyList = [];
+  List<AnalysisHistorySession> _historyList = [];
   bool _isLoading = true;
+  String? _deletingId;
 
   @override
   void initState() {
     super.initState();
-    _loadHistory();
+    if (widget.initialSessions != null) {
+      _historyList = List<AnalysisHistorySession>.from(widget.initialSessions!);
+      _isLoading = false;
+    } else {
+      _loadHistory();
+    }
   }
 
   Future<void> _loadHistory() async {
-    final data = await ApiService.fetchHistory(email: widget.userEmail);
+    final data = await ApiService.fetchHistorySessions(
+      userId: widget.userId,
+      email: widget.userEmail,
+    );
     if (mounted) {
       setState(() {
         _historyList = data;
@@ -38,8 +65,135 @@ class _RiwayatPageState extends State<RiwayatPage> {
     }
   }
 
+  Future<void> _confirmAndDeleteSession(AnalysisHistorySession session) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: CocokinColors.bgMain,
+        title: const Text(
+          'Hapus Riwayat Analisis?',
+          style: TextStyle(
+            fontFamily: 'Georgia',
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF9E3A3A),
+          ),
+        ),
+        content: Text(
+          'Sesi analisis pada ${session.createdAt} (${session.skinTone} • ${session.undertone}) akan dihapus dari riwayat akunmu.',
+          style: const TextStyle(
+            fontSize: 12.5,
+            color: CocokinColors.textBody,
+            height: 1.45,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text(
+              'Batal',
+              style: TextStyle(color: CocokinColors.textDark),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF9E3A3A),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deletingId = session.analysisId);
+    final deleted = await ApiService.deleteHistory(
+      analysisId: session.analysisId,
+      userId: widget.userId,
+      email: widget.userEmail,
+    );
+
+    if (!mounted) return;
+    setState(() => _deletingId = null);
+
+    if (deleted) {
+      setState(() {
+        _historyList.removeWhere((s) => s.analysisId == session.analysisId);
+      });
+      widget.onSessionDeleted?.call(session.analysisId);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: CocokinColors.textDark,
+          content: Text(
+            'Riwayat analisis berhasil dihapus.',
+            style: TextStyle(fontSize: 12),
+          ),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFF9E3A3A),
+          content: Text(
+            'Gagal menghapus riwayat analisis.',
+            style: TextStyle(fontSize: 12),
+          ),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Widget _buildThumbnail(AnalysisHistorySession item) {
+    final url = item.photoUrl;
+    final localPath = item.localPhotoPath;
+
+    Widget localFallback() {
+      if (!kIsWeb && localPath != null && localPath.isNotEmpty) {
+        final f = File(localPath);
+        if (f.existsSync()) {
+          return Image.file(f, width: 48, height: 48, fit: BoxFit.cover);
+        }
+      }
+      return Container(
+        width: 48,
+        height: 48,
+        color: CocokinColors.bgSoftPink,
+        child: const Icon(
+          Icons.face_retouching_natural,
+          size: 22,
+          color: CocokinColors.primaryMauve,
+        ),
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: (url != null &&
+              (url.startsWith('http://') || url.startsWith('https://')))
+          ? Image.network(
+              url,
+              width: 48,
+              height: 48,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => localFallback(),
+            )
+          : localFallback(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final latestSession =
+        _historyList.isNotEmpty ? _historyList.first : null;
+    final bool latestDiffersFromActive = latestSession != null &&
+        widget.activeAnalysisId != null &&
+        widget.activeAnalysisId != latestSession.analysisId;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -64,10 +218,69 @@ class _RiwayatPageState extends State<RiwayatPage> {
         ),
         const SizedBox(height: 6),
         const Text(
-          'Hasil analisis yang telah disimpan ke akunmu.',
+          'Pilih sesi analisis untuk melihat kembali foto, memilih hasil aktif, atau menghapus riwayat.',
           style: TextStyle(fontSize: 12.5, color: CocokinColors.textBody),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
+
+        if (latestDiffersFromActive && widget.onUseSessionResult != null) ...[
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: CocokinColors.bgSoftPink,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: CocokinColors.borderCard),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Tersedia Hasil Analisis Terbaru',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: CocokinColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Hasil terbaru (${latestSession.createdAt}: ${latestSession.skinTone} • ${latestSession.undertone}) berbeda dari hasil yang sedang dipakai saat ini.',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: CocokinColors.textBody,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () =>
+                        widget.onUseSessionResult!(latestSession),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: CocokinColors.primaryMauve,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text(
+                      'Gunakan Hasil Analisis Terbaru',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
 
         if (_isLoading)
           const Center(
@@ -94,95 +307,236 @@ class _RiwayatPageState extends State<RiwayatPage> {
             ),
           )
         else
-          for (final item in _historyList) ...[
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: CocokinColors.borderCard),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: CocokinColors.bgSoftPink,
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text(
-                          item['date'] as String? ?? 'Baru saja',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: CocokinColors.textDark,
-                          ),
-                        ),
-                      ),
-                      const Text(
-                        'Tersimpan',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: CocokinColors.primaryMauve,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildMiniStat(
-                          label: 'Skin Tone',
-                          value: item['skinTone'] as String? ?? 'Medium',
-                          dotColor: const Color(0xFF8C6258),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _buildMiniStat(
-                          label: 'Undertone',
-                          value: item['undertone'] as String? ?? 'Warm',
-                          dotColor: const Color(0xFFDEC4A1),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
+          for (int i = 0; i < _historyList.length; i++) ...[
+            Builder(
+              builder: (context) {
+                final item = _historyList[i];
+                final isLatest = i == 0;
+                final isActive = widget.activeAnalysisId != null &&
+                    widget.activeAnalysisId == item.analysisId;
+                final isDeleting = _deletingId == item.analysisId;
+
+                return GestureDetector(
+                  onTap: () {
+                    if (widget.onSelectSession != null) {
+                      widget.onSelectSession!(item);
+                    } else {
+                      widget.onGoToRekomendasi();
+                    }
+                  },
+                  child: Container(
                     width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: widget.onGoToRekomendasi,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: CocokinColors.primaryMauve,
-                        side: const BorderSide(
-                          color: CocokinColors.primaryMauve,
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: const Text(
-                        'Lihat Rekomendasi yang Cocok →',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isActive
+                            ? CocokinColors.primaryMauve
+                            : CocokinColors.borderCard,
+                        width: isActive ? 1.5 : 1,
                       ),
                     ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildThumbnail(item),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: CocokinColors.bgSoftPink,
+                                          borderRadius:
+                                              BorderRadius.circular(99),
+                                        ),
+                                        child: Text(
+                                          item.createdAt,
+                                          style: const TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: CocokinColors.textDark,
+                                          ),
+                                        ),
+                                      ),
+                                      if (isLatest)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFEAF3EC),
+                                            borderRadius:
+                                                BorderRadius.circular(99),
+                                          ),
+                                          child: const Text(
+                                            'Terbaru',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFF2E6B3E),
+                                            ),
+                                          ),
+                                        ),
+                                      if (isActive)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: CocokinColors.primaryMauve,
+                                            borderRadius:
+                                                BorderRadius.circular(99),
+                                          ),
+                                          child: const Text(
+                                            'Dipakai',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    widget.accountType == AccountType.premium
+                                        ? 'Personal Color: ${item.personalColor}'
+                                        : 'Personal Color: Terkunci (Premium)',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: CocokinColors.primaryMauve,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Hapus Riwayat',
+                              onPressed: isDeleting
+                                  ? null
+                                  : () => _confirmAndDeleteSession(item),
+                              icon: isDeleting
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Color(0xFF9E3A3A),
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 20,
+                                      color: Color(0xFF9E3A3A),
+                                    ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildMiniStat(
+                                label: 'Skin Tone',
+                                value: item.skinTone,
+                                dotColor: Color(item.skinToneHex),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _buildMiniStat(
+                                label: 'Undertone',
+                                value: item.undertone,
+                                dotColor: Color(item.undertoneHex),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () {
+                                  if (widget.onSelectSession != null) {
+                                    widget.onSelectSession!(item);
+                                  } else {
+                                    widget.onGoToRekomendasi();
+                                  }
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: CocokinColors.primaryMauve,
+                                  side: const BorderSide(
+                                    color: CocokinColors.primaryMauve,
+                                  ),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 10),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Detail Sesi',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (widget.onUseSessionResult != null &&
+                                !isActive) ...[
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: ElevatedButton(
+                                  onPressed: () =>
+                                      widget.onUseSessionResult!(item),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: CocokinColors.primaryMauve,
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Gunakan Hasil Ini',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
+                );
+              },
             ),
             const SizedBox(height: 12),
           ],
@@ -231,25 +585,28 @@ class _RiwayatPageState extends State<RiwayatPage> {
             decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
           ),
           const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: CocokinColors.textDark,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: CocokinColors.textDark,
+                  ),
                 ),
-              ),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  color: CocokinColors.textMuted,
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: CocokinColors.textMuted,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

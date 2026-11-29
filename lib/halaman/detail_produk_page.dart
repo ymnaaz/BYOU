@@ -4,8 +4,17 @@ import 'rekomendasi_page.dart';
 
 class DetailProdukPage extends StatefulWidget {
   final Map<String, dynamic> product;
+  final bool isAccessAllowed;
+  final VoidCallback? onUpgradePremium;
+  final VoidCallback? onBackToRekomendasi;
 
-  const DetailProdukPage({super.key, required this.product});
+  const DetailProdukPage({
+    super.key,
+    required this.product,
+    this.isAccessAllowed = true,
+    this.onUpgradePremium,
+    this.onBackToRekomendasi,
+  });
 
   @override
   State<DetailProdukPage> createState() => _DetailProdukPageState();
@@ -35,6 +44,90 @@ class _DetailProdukPageState extends State<DetailProdukPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.isAccessAllowed) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: CocokinColors.borderLight),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: const BoxDecoration(
+                color: CocokinColors.bgSoftPink,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.lock_outline_rounded,
+                color: CocokinColors.primaryMauve,
+                size: 24,
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Produk Khusus Akses Premium',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: CocokinColors.textDark,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Akun Free hanya dapat mengakses maksimal 2 rekomendasi produk teratas per kategori. Upgrade ke Premium untuk membuka semua produk.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: CocokinColors.textBody,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: widget.onUpgradePremium,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: CocokinColors.primaryMauve,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  'Upgrade ke Premium',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: widget.onBackToRekomendasi,
+                child: const Text(
+                  'Kembali ke Rekomendasi',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: CocokinColors.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final p = widget.product;
     final shades = (p['allShades'] as List).cast<Map<String, dynamic>>();
 

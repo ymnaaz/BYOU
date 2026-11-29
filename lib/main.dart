@@ -11,8 +11,10 @@ import 'halaman/rekomendasi_page.dart';
 import 'halaman/detail_produk_page.dart';
 import 'halaman/riwayat_page.dart';
 import 'halaman/profil_page.dart';
+import 'halaman/premium_page.dart';
 import 'models/product_model.dart';
 import 'services/api_service.dart';
+import 'services/premium_access_helper.dart';
 
 void main() {
   runApp(const CocokinApp());
@@ -64,11 +66,16 @@ class _MainMobileShellState extends State<MainMobileShell>
   String _redirectAfterLogin = 'beranda';
   String _pageBeforeRekomendasi = 'beranda';
   String _pageBeforeRiwayat = 'profil';
+  String _pageBeforePremium = 'hasil';
   int bottomNavIndex = 0;
   String? loggedInUser;
-  bool isPremiumUser = false;
+  String? loggedInEmail;
+  AccountType accountType = AccountType.free;
   Map<String, dynamic> selectedProduct = kCatalogProducts.first;
+  List<Map<String, dynamic>> _latestRankedProducts = kCatalogProducts;
   KameraCapturePayload? _capturedPayload;
+
+  bool get isPremiumUser => accountType == AccountType.premium;
   AnalysisResultModel _latestAnalysisResult = const AnalysisResultModel(
     skinTone: 'Medium',
     skinToneHex: 0xFF8C6258,
@@ -128,11 +135,14 @@ class _MainMobileShellState extends State<MainMobileShell>
           currentPage == 'loading' ? 'hasil' : currentPage;
       final payload = <String, dynamic>{
         'loggedInUser': loggedInUser,
+        'loggedInEmail': loggedInEmail,
+        'accountType': accountTypeToString(accountType),
         'isPremiumUser': isPremiumUser,
         'currentPage': persistedPage,
         'redirectAfterLogin': _redirectAfterLogin,
         'pageBeforeRekomendasi': _pageBeforeRekomendasi,
         'pageBeforeRiwayat': _pageBeforeRiwayat,
+        'pageBeforePremium': _pageBeforePremium,
         'bottomNavIndex': bottomNavIndex,
         'selectedProduct': selectedProduct,
         'latestAnalysisResult': {
@@ -164,13 +174,35 @@ class _MainMobileShellState extends State<MainMobileShell>
       loggedInUser = (savedUser != null && savedUser.trim().isNotEmpty)
           ? savedUser.trim()
           : null;
-      isPremiumUser = decoded['isPremiumUser'] == true;
+      final savedEmail = decoded['loggedInEmail'] as String?;
+      loggedInEmail = (savedEmail != null && savedEmail.trim().isNotEmpty)
+          ? savedEmail.trim().toLowerCase()
+          : null;
+
+      final savedTypeStr = decoded['accountType'] as String?;
+      if (savedTypeStr != null) {
+        accountType = accountTypeFromString(savedTypeStr);
+      } else {
+        accountType = decoded['isPremiumUser'] == true
+            ? AccountType.premium
+            : AccountType.free;
+      }
+
+      if (loggedInUser != null) {
+        accountType = AccountTierStorage.getAccountType(
+          _currentUserEmail,
+          serverIsPremium: accountType == AccountType.premium,
+        );
+      }
+
       _redirectAfterLogin =
           decoded['redirectAfterLogin'] as String? ?? 'beranda';
       _pageBeforeRekomendasi =
           decoded['pageBeforeRekomendasi'] as String? ?? 'beranda';
       _pageBeforeRiwayat =
           decoded['pageBeforeRiwayat'] as String? ?? 'profil';
+      _pageBeforePremium =
+          decoded['pageBeforePremium'] as String? ?? 'hasil';
       bottomNavIndex = (decoded['bottomNavIndex'] as num?)?.toInt() ?? 0;
 
       if (decoded['selectedProduct'] is Map) {
@@ -199,6 +231,7 @@ class _MainMobileShellState extends State<MainMobileShell>
           'riwayat',
           'rekomendasi',
           'detail_produk',
+          'premium',
         };
         currentPage = protectedPages.contains(savedPage) ? 'beranda' : savedPage;
       } else {
@@ -216,15 +249,83 @@ class _MainMobileShellState extends State<MainMobileShell>
     } catch (_) {}
   }
 
-  String get _currentUserEmail => loggedInUser != null
-      ? '${loggedInUser!.toLowerCase().replaceAll(' ', '')}@gmail.com'
-      : 'yumna@gmail.com';
+  String get _currentUserEmail {
+    if (loggedInEmail != null && loggedInEmail!.isNotEmpty) {
+      return loggedInEmail!;
+    }
+    return loggedInUser != null
+        ? '${loggedInUser!.toLowerCase().replaceAll(' ', '')}@gmail.com'
+        : 'yumna@gmail.com';
+  }
+
+  void _handleAuthSuccess(Map<String, dynamic> userData) {
+    final name = (userData['name'] as String? ?? '').trim();
+    final email = (userData['email'] as String? ?? '').trim().toLowerCase();
+    final serverIsPremium = userData['isPremium'] == true;
+    final effectiveEmail = email.isNotEmpty
+        ? email
+        : '${name.toLowerCase().replaceAll(' ', '')}@gmail.com';
+    final resolvedType = AccountTierStorage.getAccountType(
+      effectiveEmail,
+      serverIsPremium: serverIsPremium,
+    );
+
+    if (resolvedType == AccountType.premium) {
+      AccountTierStorage.saveAccountType(effectiveEmail, AccountType.premium);
+    }
+
+    setState(() {
+      loggedInUser = name.isNotEmpty ? name : effectiveEmail.split('@').first;
+      loggedInEmail = effectiveEmail;
+      accountType = resolvedType;
+      currentPage = _redirectAfterLogin;
+    });
+    _saveSessionState();
+  }
+
+  void _openPremiumPage() {
+    if (loggedInUser == null) {
+      _redirectAfterLogin = 'premium';
+      navigateTo('login');
+      return;
+    }
+    setState(() {
+      if (currentPage != 'premium' &&
+          currentPage != 'login' &&
+          currentPage != 'daftar') {
+        _pageBeforePremium = currentPage;
+      }
+      currentPage = 'premium';
+    });
+    _saveSessionState();
+  }
+
+  Future<void> _performUpgradePremium() async {
+    await ApiService.unlockPremium(_currentUserEmail);
+    AccountTierStorage.saveAccountType(_currentUserEmail, AccountType.premium);
+    if (!mounted) return;
+    setState(() {
+      accountType = AccountType.premium;
+      currentPage = _pageBeforePremium;
+    });
+    _saveSessionState();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        backgroundColor: CocokinColors.textDark,
+        content: Text(
+          'Upgrade berhasil! Personal Color dan semua rekomendasi produk kini terbuka.',
+          style: TextStyle(fontSize: 12),
+        ),
+      ),
+    );
+  }
 
   void navigateTo(String page) {
     setState(() {
       if (page == 'rekomendasi' &&
           currentPage != 'rekomendasi' &&
           currentPage != 'detail_produk' &&
+          currentPage != 'premium' &&
           currentPage != 'login' &&
           currentPage != 'daftar') {
         _pageBeforeRekomendasi = currentPage;
@@ -262,6 +363,8 @@ class _MainMobileShellState extends State<MainMobileShell>
         currentPage = (_pageBeforeRiwayat == 'hasil') ? 'hasil' : 'profil';
       } else if (currentPage == 'carakerja') {
         currentPage = 'profil';
+      } else if (currentPage == 'premium') {
+        currentPage = _pageBeforePremium;
       } else if (currentPage == 'rekomendasi') {
         if (_pageBeforeRekomendasi == 'hasil' ||
             _pageBeforeRekomendasi == 'riwayat') {
@@ -375,7 +478,8 @@ class _MainMobileShellState extends State<MainMobileShell>
                         onTap: () {
                           setState(() {
                             loggedInUser = null;
-                            isPremiumUser = false;
+                            loggedInEmail = null;
+                            accountType = AccountType.free;
                             currentPage = 'beranda';
                             bottomNavIndex = 0;
                           });
@@ -464,6 +568,8 @@ class _MainMobileShellState extends State<MainMobileShell>
         return 'Akun Saya';
       case 'carakerja':
         return 'Cara Kerja';
+      case 'premium':
+        return 'COCOKIN Premium';
       default:
         return '';
     }
@@ -490,26 +596,16 @@ class _MainMobileShellState extends State<MainMobileShell>
           isRegister: false,
           onSwitchMode: (toRegister) =>
               navigateTo(toRegister ? 'daftar' : 'login'),
-          onAuthSuccess: (name) {
-            setState(() {
-              loggedInUser = name;
-              currentPage = _redirectAfterLogin;
-            });
-            _saveSessionState();
-          },
+          onAuthSuccess: (name) => _handleAuthSuccess({'name': name}),
+          onAuthUserLoaded: _handleAuthSuccess,
         );
       case 'daftar':
         return AuthPage(
           isRegister: true,
           onSwitchMode: (toRegister) =>
               navigateTo(toRegister ? 'daftar' : 'login'),
-          onAuthSuccess: (name) {
-            setState(() {
-              loggedInUser = name;
-              currentPage = _redirectAfterLogin;
-            });
-            _saveSessionState();
-          },
+          onAuthSuccess: (name) => _handleAuthSuccess({'name': name}),
+          onAuthUserLoaded: _handleAuthSuccess,
         );
       case 'kamera':
         return KameraPage(
@@ -535,8 +631,10 @@ class _MainMobileShellState extends State<MainMobileShell>
         return HasilPage(
           analysisResult: _latestAnalysisResult,
           userEmail: _currentUserEmail,
+          accountType: accountType,
           onGoToRekomendasi: () => navigateTo('rekomendasi'),
           onGoToRiwayat: () => navigateTo('riwayat'),
+          onUpgradePremium: _openPremiumPage,
         );
       case 'riwayat':
         return RiwayatPage(
@@ -547,7 +645,21 @@ class _MainMobileShellState extends State<MainMobileShell>
       case 'rekomendasi':
         return RekomendasiPage(
           analysisResult: _latestAnalysisResult,
+          accountType: accountType,
+          onUpgradePremium: _openPremiumPage,
+          onRankedProductsLoaded: (ranked) {
+            _latestRankedProducts = ranked;
+          },
           onSelectProduct: (prod) {
+            if (!canAccessProduct(
+              prod,
+              _latestRankedProducts,
+              accountType: accountType,
+              maxPerCategory: 2,
+            )) {
+              _openPremiumPage();
+              return;
+            }
             setState(() {
               selectedProduct = prod;
               currentPage = 'detail_produk';
@@ -556,8 +668,23 @@ class _MainMobileShellState extends State<MainMobileShell>
           },
         );
       case 'detail_produk':
+        final allowedDetail = canAccessProduct(
+          selectedProduct,
+          _latestRankedProducts,
+          accountType: accountType,
+          maxPerCategory: 2,
+        );
         return DetailProdukPage(
           product: selectedProduct,
+          isAccessAllowed: allowedDetail,
+          onUpgradePremium: _openPremiumPage,
+          onBackToRekomendasi: () => navigateTo('rekomendasi'),
+        );
+      case 'premium':
+        return PremiumPage(
+          accountType: accountType,
+          onUpgradePremium: _performUpgradePremium,
+          onBack: handleBack,
         );
       case 'profil':
         return ProfilPage(
@@ -571,7 +698,8 @@ class _MainMobileShellState extends State<MainMobileShell>
           onLogout: () {
             setState(() {
               loggedInUser = null;
-              isPremiumUser = false;
+              loggedInEmail = null;
+              accountType = AccountType.free;
               currentPage = 'beranda';
               bottomNavIndex = 0;
             });
@@ -579,22 +707,8 @@ class _MainMobileShellState extends State<MainMobileShell>
           },
           onOpenRiwayat: () => navigateTo('riwayat'),
           onOpenCaraKerja: () => navigateTo('carakerja'),
-          onUnlockPremium: () async {
-            await ApiService.unlockPremium(_currentUserEmail);
-            if (mounted) {
-              setState(() => isPremiumUser = true);
-              _saveSessionState();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  backgroundColor: CocokinColors.textDark,
-                  content: Text(
-                    'Akses Premium berhasil diaktifkan pada akunmu.',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ),
-              );
-            }
-          },
+          onOpenPremiumPage: _openPremiumPage,
+          onUnlockPremium: _performUpgradePremium,
         );
       default:
         return BerandaPage(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../main.dart';
 import '../models/product_model.dart';
 import '../services/api_service.dart';
+import '../services/premium_access_helper.dart';
 
 const List<Map<String, dynamic>> kCatalogProducts = [
   {
@@ -93,12 +94,18 @@ const List<Map<String, dynamic>> kCatalogProducts = [
 
 class RekomendasiPage extends StatefulWidget {
   final AnalysisResultModel? analysisResult;
+  final AccountType accountType;
   final ValueChanged<Map<String, dynamic>> onSelectProduct;
+  final VoidCallback? onUpgradePremium;
+  final ValueChanged<List<Map<String, dynamic>>>? onRankedProductsLoaded;
 
   const RekomendasiPage({
     super.key,
     this.analysisResult,
+    this.accountType = AccountType.free,
     required this.onSelectProduct,
+    this.onUpgradePremium,
+    this.onRankedProductsLoaded,
   });
 
   @override
@@ -138,6 +145,7 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
     );
     if (mounted && fetched.isNotEmpty) {
       setState(() => _products = fetched);
+      widget.onRankedProductsLoaded?.call(fetched);
     }
   }
 
@@ -148,7 +156,7 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
       orElse: () => _priceRanges.first,
     );
 
-    final filtered = _products.where((p) {
+    final filteredAll = _products.where((p) {
       final matchCat =
           _selectedCat == 'Semua' || p['category'] == _selectedCat;
       final price = p['price'] as int;
@@ -157,6 +165,14 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
           price <= (activeRange['max'] as int);
       return matchCat && matchPrice;
     }).toList();
+
+    // Pembatasan akses berdasarkan tipe akun (Free: maks 2 produk/kategori, Premium: semua)
+    final visibleProducts = filterProductsByAccountType(
+      filteredAll,
+      accountType: widget.accountType,
+      maxPerCategory: 2,
+    );
+    final hiddenCount = filteredAll.length - visibleProducts.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -348,7 +364,7 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
         ),
         const SizedBox(height: 12),
 
-        if (filtered.isEmpty)
+        if (visibleProducts.isEmpty)
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(24),
@@ -377,11 +393,79 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
               ],
             ),
           )
-        else
-          for (final item in filtered) ...[
+        else ...[
+          for (final item in visibleProducts) ...[
             _buildProductCard(item),
             const SizedBox(height: 14),
           ],
+          if (widget.accountType == AccountType.free && hiddenCount > 0)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: CocokinColors.bgSoftPink,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: CocokinColors.borderCard),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.lock_outline_rounded,
+                        size: 16,
+                        color: CocokinColors.primaryMauve,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Tersedia $hiddenCount rekomendasi produk lainnya',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: CocokinColors.textDark,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Akun Free menampilkan maksimal 2 produk per kategori. Upgrade ke Premium untuk melihat seluruh rekomendasi produk.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: CocokinColors.textBody,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: widget.onUpgradePremium,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: CocokinColors.primaryMauve,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: const Text(
+                        'Upgrade ke Premium',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ],
     );
   }

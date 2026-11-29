@@ -11,6 +11,7 @@ class ProfilPage extends StatefulWidget {
   final VoidCallback onOpenRiwayat;
   final VoidCallback onOpenCaraKerja;
   final VoidCallback onUnlockPremium;
+  final VoidCallback? onOpenPremiumPage;
 
   const ProfilPage({
     super.key,
@@ -22,6 +23,7 @@ class ProfilPage extends StatefulWidget {
     required this.onOpenRiwayat,
     required this.onOpenCaraKerja,
     required this.onUnlockPremium,
+    this.onOpenPremiumPage,
   });
 
   @override
@@ -297,7 +299,7 @@ class _ProfilPageState extends State<ProfilPage> {
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: Text(
-                                  widget.isPremium ? 'Premium' : 'Reguler',
+                                  widget.isPremium ? 'Premium' : 'Free',
                                   style: const TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
@@ -413,8 +415,8 @@ class _ProfilPageState extends State<ProfilPage> {
                     const SizedBox(height: 2),
                     Text(
                       widget.isPremium
-                          ? 'Palet warna lengkap dan hasil personal color sudah terbuka.'
-                          : 'Buka hasil kategori personal color dan palet lengkap.',
+                          ? 'Personal Color dan semua rekomendasi produk sudah terbuka.'
+                          : 'Lihat Personal Color dan semua rekomendasi produk.',
                       style: const TextStyle(
                         fontSize: 11.5,
                         color: CocokinColors.textBody,
@@ -426,7 +428,9 @@ class _ProfilPageState extends State<ProfilPage> {
               if (!widget.isPremium) ...[
                 const SizedBox(width: 8),
                 TextButton(
-                  onPressed: isLoggedIn ? _showPremiumSheet : widget.onLogin,
+                  onPressed: isLoggedIn
+                      ? (widget.onOpenPremiumPage ?? _showPremiumSheet)
+                      : widget.onLogin,
                   style: TextButton.styleFrom(
                     backgroundColor: CocokinColors.primaryMauve,
                     foregroundColor: Colors.white,

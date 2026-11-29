@@ -463,8 +463,11 @@ class ApiService {
     try {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 4);
+      final queryFilter = userIdentifier is String
+          ? 'email=eq.${Uri.encodeComponent(email.trim().toLowerCase())}'
+          : 'id_pengguna=eq.$userId';
       final request = await client.patchUrl(
-        Uri.parse('$restBaseUrl/pengguna?id_pengguna=eq.$userId'),
+        Uri.parse('$restBaseUrl/pengguna?$queryFilter'),
       );
       _attachSupabaseHeaders(request.headers, prefer: 'return=minimal');
       request.add(utf8.encode(jsonEncode({'status_premium': true})));

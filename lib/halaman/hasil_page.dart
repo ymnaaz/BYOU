@@ -1,21 +1,25 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../main.dart';
 import '../models/product_model.dart';
 import '../services/api_service.dart';
+import '../services/premium_access_helper.dart';
 
 class HasilPage extends StatefulWidget {
   final AnalysisResultModel analysisResult;
   final String userEmail;
+  final AccountType accountType;
   final VoidCallback onGoToRekomendasi;
   final VoidCallback? onGoToRiwayat;
+  final VoidCallback? onUpgradePremium;
 
   const HasilPage({
     super.key,
     required this.analysisResult,
     this.userEmail = 'yumna@gmail.com',
+    this.accountType = AccountType.free,
     required this.onGoToRekomendasi,
     this.onGoToRiwayat,
+    this.onUpgradePremium,
   });
 
   @override
@@ -23,15 +27,7 @@ class HasilPage extends StatefulWidget {
 }
 
 class _HasilPageState extends State<HasilPage> {
-  bool _isPremiumUnlocked = false;
   bool _isSaved = false;
-
-  Future<void> _handleUnlockPremium() async {
-    await ApiService.unlockPremium(widget.userEmail);
-    if (mounted) {
-      setState(() => _isPremiumUnlocked = true);
-    }
-  }
 
   Future<void> _handleSaveResult() async {
     final res = widget.analysisResult;
@@ -224,7 +220,7 @@ class _HasilPageState extends State<HasilPage> {
             ),
           ),
 
-        // Kartu Personal Color: Di-blur & Diberi Gembok untuk Fitur Premium
+        // Kartu Personal Color: Terkunci untuk Free, Terbuka Penuh untuk Premium
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
@@ -233,100 +229,173 @@ class _HasilPageState extends State<HasilPage> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: CocokinColors.borderCard),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Personal Color',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: CocokinColors.textMuted,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  ImageFiltered(
-                    imageFilter: _isPremiumUnlocked
-                        ? ImageFilter.blur(sigmaX: 0, sigmaY: 0)
-                        : ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          child: widget.accountType == AccountType.premium
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          res.personalColor,
-                          style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w700,
-                            color: CocokinColors.textDark,
+                        const Text(
+                          'Personal Color',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: CocokinColors.textMuted,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          res.summary,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: CocokinColors.textBody,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            for (final item in res.palette)
-                              Expanded(
-                                child: Container(
-                                  height: 42,
-                                  margin: const EdgeInsets.only(right: 8),
-                                  decoration: BoxDecoration(
-                                    color: Color(
-                                      (item['hex'] as num).toInt(),
-                                    ),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                ),
-                              ),
-                          ],
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF3E5D8),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: const Text(
+                            'Premium',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: CocokinColors.primaryMauve,
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                  ),
-
-                  if (!_isPremiumUnlocked)
-                    GestureDetector(
-                      onTap: _handleUnlockPremium,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: const BoxDecoration(
-                              color: CocokinColors.primaryMauve,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.lock_outline,
-                              color: Colors.white,
-                              size: 20,
+                    const SizedBox(height: 4),
+                    Text(
+                      res.personalColor,
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        color: CocokinColors.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      res.summary,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: CocokinColors.textBody,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        for (final item in res.palette)
+                          Expanded(
+                            child: Container(
+                              height: 42,
+                              margin: const EdgeInsets.only(right: 8),
+                              decoration: BoxDecoration(
+                                color: Color(
+                                  (item['hex'] as num).toInt(),
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 6),
+                      ],
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Personal Color',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: CocokinColors.textMuted,
+                          ),
+                        ),
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          size: 16,
+                          color: CocokinColors.primaryMauve,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 16,
+                        horizontal: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: CocokinColors.bgMain,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: CocokinColors.borderLight),
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 150,
+                            height: 14,
+                            decoration: BoxDecoration(
+                              color: CocokinColors.borderCard,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            width: 210,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: CocokinColors.borderLight,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
                           const Text(
-                            'Terkunci (Ketuk untuk Buka Premium)',
+                            'Upgrade ke Premium untuk melihat Personal Color',
+                            textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: CocokinColors.textDark,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: widget.onUpgradePremium,
+                              icon: const Icon(
+                                Icons.lock_open_rounded,
+                                size: 15,
+                              ),
+                              label: const Text(
+                                'Upgrade ke Premium',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: CocokinColors.primaryMauve,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                ],
-              ),
-            ],
-          ),
+                  ],
+                ),
         ),
         const SizedBox(height: 16),
 

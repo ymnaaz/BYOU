@@ -6,12 +6,14 @@ class AuthPage extends StatefulWidget {
   final bool isRegister;
   final ValueChanged<bool> onSwitchMode;
   final ValueChanged<String> onAuthSuccess;
+  final ValueChanged<Map<String, dynamic>>? onAuthUserLoaded;
 
   const AuthPage({
     super.key,
     required this.isRegister,
     required this.onSwitchMode,
     required this.onAuthSuccess,
+    this.onAuthUserLoaded,
   });
 
   @override
@@ -104,11 +106,23 @@ class _AuthPageState extends State<AuthPage> {
       return;
     }
 
-    // Langkah 5: Jika Login berhasil, simpan state sesi pengguna
+    // Langkah 5: Jika Login berhasil, simpan state sesi pengguna (tanpa password)
     final userObj = response['user'] as Map<String, dynamic>?;
     final displayName =
         userObj?['name'] as String? ?? email.split('@').first;
-    widget.onAuthSuccess(displayName);
+    final userEmail =
+        (userObj?['email'] as String? ?? email).trim().toLowerCase();
+    final isPremium = userObj?['isPremium'] == true;
+
+    if (widget.onAuthUserLoaded != null) {
+      widget.onAuthUserLoaded!({
+        'name': displayName,
+        'email': userEmail,
+        'isPremium': isPremium,
+      });
+    } else {
+      widget.onAuthSuccess(displayName);
+    }
   }
 
   @override

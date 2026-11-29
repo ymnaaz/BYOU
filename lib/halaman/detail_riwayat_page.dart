@@ -61,12 +61,17 @@ class _DetailRiwayatPageState extends State<DetailRiwayatPage> {
   }
 
   /// Resolusi referensi produk & shade milik sesi historis terhadap katalog produk.
+  /// Mendukung baik UUID produk (`public.products.id`) maupun format lama (`prod-101`).
   List<Map<String, dynamic>> _resolveHistoricalProducts() {
     final byId = <String, Map<String, dynamic>>{};
     for (final p in _catalog) {
       final id = p['id']?.toString() ?? '';
       if (id.isNotEmpty) {
         byId[id] = p;
+      }
+      final legacyId = p['legacyId'];
+      if (legacyId != null) {
+        byId['prod-$legacyId'] = p;
       }
     }
 

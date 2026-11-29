@@ -46,11 +46,13 @@ class _ProfilPageState extends State<ProfilPage> {
   bool _isLoadingHistory = false;
   Uint8List? _localPhotoBytes;
   String? _localPhotoPath;
+  String? _remotePhotoUrl;
 
   @override
   void initState() {
     super.initState();
     _loadProfilePhoto();
+    _fetchRemoteProfilePhoto();
     _fetchHistoryStats();
   }
 
@@ -60,9 +62,18 @@ class _ProfilPageState extends State<ProfilPage> {
     if (oldWidget.userEmail != widget.userEmail ||
         oldWidget.profilePhotoPath != widget.profilePhotoPath) {
       _loadProfilePhoto();
+      _fetchRemoteProfilePhoto();
     }
     if (oldWidget.userEmail != widget.userEmail) {
       _fetchHistoryStats();
+    }
+  }
+
+  Future<void> _fetchRemoteProfilePhoto() async {
+    final signedUrl = await ApiService.fetchProfilePhotoSignedUrl();
+    if (!mounted) return;
+    if (signedUrl != null && signedUrl.isNotEmpty) {
+      setState(() => _remotePhotoUrl = signedUrl);
     }
   }
 
@@ -104,10 +115,14 @@ class _ProfilPageState extends State<ProfilPage> {
         email: email,
         bytes: bytes,
       );
+      final uploaded = await ApiService.uploadProfilePhoto(bytes: bytes);
       if (!mounted) return savedPath;
       setState(() {
         _localPhotoBytes = bytes;
         _localPhotoPath = savedPath ?? picked.path;
+        if (uploaded?.signedUrl != null) {
+          _remotePhotoUrl = uploaded!.signedUrl;
+        }
       });
       widget.onProfileUpdated?.call(
         widget.userName ?? email.split('@').first,
@@ -462,24 +477,39 @@ class _ProfilPageState extends State<ProfilPage> {
                           }
 
                           String? finalPhotoPath = previewPath;
+                          String? uploadedSignedUrl;
                           if (previewBytes != null) {
                             finalPhotoPath =
                                 await AppStorageHelper.saveProfilePhoto(
                               email: newEmail,
                               bytes: previewBytes!,
                             );
+                            final uploaded = await ApiService.uploadProfilePhoto(
+                              bytes: previewBytes!,
+                            );
+                            uploadedSignedUrl = uploaded?.signedUrl;
                           }
+
+                          final updatedUserMap = res['user'] as Map?;
+                          final effectiveEmail =
+                              (updatedUserMap?['email'] as String?)
+                                      ?.trim()
+                                      .toLowerCase() ??
+                                  newEmail;
 
                           if (mounted) {
                             setState(() {
                               _localPhotoBytes = previewBytes;
                               _localPhotoPath = finalPhotoPath;
+                              if (uploadedSignedUrl != null) {
+                                _remotePhotoUrl = uploadedSignedUrl;
+                              }
                             });
                           }
 
                           widget.onProfileUpdated?.call(
                             newName,
-                            newEmail,
+                            effectiveEmail.isNotEmpty ? effectiveEmail : newEmail,
                             finalPhotoPath,
                           );
 
@@ -1069,8 +1099,12 @@ class _ProfilPageState extends State<ProfilPage> {
                             backgroundColor: CocokinColors.bgSoftPink,
                             backgroundImage: _localPhotoBytes != null
                                 ? MemoryImage(_localPhotoBytes!)
-                                : null,
-                            child: _localPhotoBytes == null
+                                : (_remotePhotoUrl != null
+                                    ? NetworkImage(_remotePhotoUrl!)
+                                        as ImageProvider
+                                    : null),
+                            child: (_localPhotoBytes == null &&
+                                    _remotePhotoUrl == null)
                                 ? Text(
                                     widget.userName![0].toUpperCase(),
                                     style: const TextStyle(

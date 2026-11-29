@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'halaman/beranda_page.dart';
 import 'halaman/auth_page.dart';
 import 'halaman/kamera_page.dart';
@@ -18,8 +20,11 @@ import 'services/api_service.dart';
 import 'services/app_storage_helper.dart';
 import 'services/premium_access_helper.dart';
 import 'services/product_matching_helper.dart';
+import 'services/supabase_config.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SupabaseConfig.initializeIfConfigured();
   runApp(const CocokinApp());
 }
 
@@ -85,17 +90,68 @@ class _MainMobileShellState extends State<MainMobileShell>
 
   bool get isPremiumUser => accountType == AccountType.premium;
   AnalysisResultModel? _latestAnalysisResult;
+  StreamSubscription<AuthState>? _authSubscription;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _restoreSessionState();
+    _initSupabaseAuthListener();
+    _restoreSupabaseAuthSession();
     if (loggedInUser != null) {
       _refreshMembershipFromSupabase();
       if (_latestAnalysisResult == null) {
         _syncLatestAnalysisFromHistory();
       }
+    }
+  }
+
+  void _initSupabaseAuthListener() {
+    final client = SupabaseConfig.clientOrNull;
+    if (client == null) return;
+    _authSubscription = client.auth.onAuthStateChange.listen((data) {
+      if (!mounted) return;
+      if (data.event == AuthChangeEvent.signedOut && loggedInUser != null) {
+        _clearSessionState();
+        setState(() {
+          _resetSessionLocalState(targetPage: 'beranda');
+        });
+      }
+    });
+  }
+
+  /// Memulihkan atau menyinkronkan sesi pengguna aktif dari Supabase Auth SDK.
+  /// Aman tidak melakukan apa-apa bila aplikasi berjalan tanpa `--dart-define` Supabase.
+  Future<void> _restoreSupabaseAuthSession() async {
+    final client = SupabaseConfig.clientOrNull;
+    if (client == null || client.auth.currentSession == null) return;
+
+    final profile = await ApiService.getCurrentSupabaseUserProfile();
+    if (!mounted || profile == null) return;
+
+    final id = (profile['id']?.toString() ?? '').trim();
+    final name = (profile['name'] as String? ?? '').trim();
+    final email = (profile['email'] as String? ?? '').trim().toLowerCase();
+    final isPremium = profile['isPremium'] == true;
+    final resolvedType = isPremium ? AccountType.premium : AccountType.free;
+
+    if (email.isNotEmpty) {
+      AccountTierStorage.saveAccountType(email, resolvedType);
+    }
+
+    setState(() {
+      loggedInUserId = id.isNotEmpty ? id : loggedInUserId;
+      loggedInUser = name.isNotEmpty ? name : loggedInUser;
+      loggedInEmail = email.isNotEmpty ? email : loggedInEmail;
+      loggedInProfilePhotoPath ??=
+          email.isNotEmpty ? AppStorageHelper.getProfilePhotoPath(email) : null;
+      accountType = resolvedType;
+    });
+    _saveSessionState();
+
+    if (_latestAnalysisResult == null) {
+      _syncLatestAnalysisFromHistory();
     }
   }
 
@@ -154,6 +210,7 @@ class _MainMobileShellState extends State<MainMobileShell>
 
   @override
   void dispose() {
+    _authSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -459,6 +516,7 @@ class _MainMobileShellState extends State<MainMobileShell>
   }
 
   void _handleLogout() {
+    unawaited(ApiService.logoutUser());
     _clearSessionState();
     setState(() {
       _resetSessionLocalState(targetPage: 'beranda');
@@ -502,9 +560,24 @@ class _MainMobileShellState extends State<MainMobileShell>
   }
 
   Future<void> _performUpgradePremium() async {
-    await ApiService.unlockPremium(_currentUserEmail);
-    AccountTierStorage.saveAccountType(_currentUserEmail, AccountType.premium);
+    final bool isSupabaseActive = SupabaseConfig.clientOrNull != null;
+    final bool upgraded = await ApiService.unlockPremium(_currentUserEmail);
+
     if (!mounted) return;
+    if (isSupabaseActive && !upgraded) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFF9E3A3A),
+          content: Text(
+            'Gagal mengaktifkan Premium di server. Silakan periksa koneksi atau status pembayaranmu.',
+            style: TextStyle(fontSize: 12),
+          ),
+        ),
+      );
+      return;
+    }
+
+    AccountTierStorage.saveAccountType(_currentUserEmail, AccountType.premium);
     setState(() {
       accountType = AccountType.premium;
       currentPage = _pageBeforePremium;

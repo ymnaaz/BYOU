@@ -11,6 +11,12 @@ dependencies:
     sdk: flutter
   image_picker: ^1.1.2
   camera: ^0.12.2
+  supabase_flutter: ^2.18.3
+
+dependency_overrides:
+  # Menghindari native assets hook `objective_c` (shared_preferences_foundation >=2.6.0)
+  # yang gagal dikompilasi di Windows ketika path Flutter SDK mengandung spasi.
+  shared_preferences_foundation: ">=2.5.0 <2.6.0"
 
 dev_dependencies:
   flutter_test:

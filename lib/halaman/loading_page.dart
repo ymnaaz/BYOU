@@ -93,6 +93,7 @@ class _LoadingPageState extends State<LoadingPage> {
 
     String? localPhotoPath;
     String? remotePhotoUrl;
+    String? remotePhotoPath;
     if (photoBytes != null && photoBytes.isNotEmpty) {
       final userKey = widget.userId ?? widget.userEmail;
       localPhotoPath = await AnalysisHistoryStore.saveLocalAnalysisPhoto(
@@ -101,11 +102,13 @@ class _LoadingPageState extends State<LoadingPage> {
         bytes: photoBytes,
       );
       if (widget.analyzerOverride == null) {
-        remotePhotoUrl = await ApiService.uploadAnalysisPhoto(
+        final uploaded = await ApiService.uploadAnalysisPhotoWithPath(
           userKey: userKey,
           analysisId: analysisId,
           bytes: photoBytes,
         );
+        remotePhotoPath = uploaded?.storagePath;
+        remotePhotoUrl = uploaded?.signedUrl;
       }
     }
 
@@ -124,6 +127,7 @@ class _LoadingPageState extends State<LoadingPage> {
     final enrichedResult = rawResult.copyWith(
       analysisId: analysisId,
       photoUrl: remotePhotoUrl,
+      photoPath: remotePhotoPath,
       localPhotoPath: localPhotoPath,
       createdAt: createdAt,
     );
@@ -140,6 +144,7 @@ class _LoadingPageState extends State<LoadingPage> {
           userEmail: widget.userEmail,
           userId: widget.userId,
           photoUrl: remotePhotoUrl,
+          photoPath: remotePhotoPath,
           localPhotoPath: localPhotoPath,
           skinTone: enrichedResult.skinTone,
           skinToneHex: enrichedResult.skinToneHex,
@@ -158,6 +163,7 @@ class _LoadingPageState extends State<LoadingPage> {
         userId: widget.userId,
         email: widget.userEmail,
         photoUrl: remotePhotoUrl,
+        photoPath: remotePhotoPath,
         localPhotoPath: localPhotoPath,
         createdAt: createdAt,
         skinTone: enrichedResult.skinTone,

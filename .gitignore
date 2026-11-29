@@ -10,3 +10,6 @@ build/
 *.ipynb
 .ipynb_checkpoints/
 *.log
+# Environment files (jangan commit kredensial)
+.env
+.env.json

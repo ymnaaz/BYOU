@@ -55,6 +55,7 @@ class _HasilPageState extends State<HasilPage> {
         userId: widget.userId,
         email: widget.userEmail,
         photoUrl: res.photoUrl,
+        photoPath: res.photoPath,
         localPhotoPath: res.localPhotoPath,
         createdAt: res.createdAt,
         skinTone: res.skinTone,

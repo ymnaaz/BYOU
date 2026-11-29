@@ -128,6 +128,9 @@ class ProductMatchingHelper {
       final effectiveScore = bestScore < 0 ? 0 : bestScore;
       prod['shade'] = bestShadeName;
       prod['shadeHex'] = bestShadeHex;
+      if (bestShadeObj?['id'] != null) {
+        prod['shadeId'] = bestShadeObj!['id'].toString();
+      }
       prod['matchScore'] = effectiveScore;
       prod['isPersonalized'] = true;
       prod['whyMatch'] = _buildWhyMatchText(

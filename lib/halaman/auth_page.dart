@@ -101,7 +101,7 @@ class _AuthPageState extends State<AuthPage> {
       _passCtrl.clear();
       _confirmCtrl.clear();
       setState(() {
-        _successBanner =
+        _successBanner = response['message'] as String? ??
             'Akun berhasil dibuat! Silakan masuk menggunakan akunmu.';
       });
       widget.onSwitchMode(false);

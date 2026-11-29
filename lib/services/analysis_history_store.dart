@@ -138,6 +138,7 @@ class AnalysisHistoryStore {
         userEmail: cleanEmail,
         userId: session.userId ?? prev.userId,
         photoUrl: session.photoUrl ?? prev.photoUrl,
+        photoPath: session.photoPath ?? prev.photoPath,
         localPhotoPath: session.localPhotoPath ?? prev.localPhotoPath,
         skinTone: session.skinTone,
         skinToneHex: session.skinToneHex,
@@ -284,6 +285,7 @@ class AnalysisHistoryStore {
       refs.add(
         AnalysisRecommendationRef(
           productId: prodId,
+          shadeId: item['shadeId']?.toString(),
           shadeName: (item['shade'] ?? 'Universal').toString(),
           shadeHex: (item['shadeHex'] as num?)?.toInt() ?? 0xFFB6634B,
           ranking: refs.length + 1,
@@ -318,6 +320,7 @@ class AnalysisHistoryStore {
               r.userEmail.isNotEmpty ? r.userEmail : existing.userEmail,
           userId: r.userId ?? existing.userId,
           photoUrl: r.photoUrl ?? existing.photoUrl,
+          photoPath: r.photoPath ?? existing.photoPath,
           localPhotoPath: existing.localPhotoPath ?? r.localPhotoPath,
           skinTone: r.skinTone,
           skinToneHex: r.skinToneHex,

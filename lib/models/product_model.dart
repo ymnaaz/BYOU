@@ -54,6 +54,7 @@ class ProductModel {
 class AnalysisResultModel {
   final String? analysisId;
   final String? photoUrl;
+  final String? photoPath;
   final String? localPhotoPath;
   final String? createdAt;
   final String skinTone;
@@ -70,6 +71,7 @@ class AnalysisResultModel {
   const AnalysisResultModel({
     this.analysisId,
     this.photoUrl,
+    this.photoPath,
     this.localPhotoPath,
     this.createdAt,
     required this.skinTone,
@@ -93,6 +95,7 @@ class AnalysisResultModel {
   AnalysisResultModel copyWith({
     String? analysisId,
     String? photoUrl,
+    String? photoPath,
     String? localPhotoPath,
     String? createdAt,
     String? skinTone,
@@ -109,6 +112,7 @@ class AnalysisResultModel {
     return AnalysisResultModel(
       analysisId: analysisId ?? this.analysisId,
       photoUrl: photoUrl ?? this.photoUrl,
+      photoPath: photoPath ?? this.photoPath,
       localPhotoPath: localPhotoPath ?? this.localPhotoPath,
       createdAt: createdAt ?? this.createdAt,
       skinTone: skinTone ?? this.skinTone,
@@ -128,6 +132,7 @@ class AnalysisResultModel {
     return {
       if (analysisId != null) 'analysisId': analysisId,
       if (photoUrl != null) 'photoUrl': photoUrl,
+      if (photoPath != null) 'photoPath': photoPath,
       if (localPhotoPath != null) 'localPhotoPath': localPhotoPath,
       if (createdAt != null) 'createdAt': createdAt,
       'skinTone': skinTone,
@@ -161,6 +166,7 @@ class AnalysisResultModel {
           ?.toString(),
       photoUrl: (json['photoUrl'] ?? json['photo_url'] ?? json['foto_wajah'])
           ?.toString(),
+      photoPath: (json['photoPath'] ?? json['photo_path'])?.toString(),
       localPhotoPath: json['localPhotoPath']?.toString(),
       createdAt: (json['createdAt'] ??
               json['created_at'] ??
@@ -168,9 +174,13 @@ class AnalysisResultModel {
               json['tanggal_analisis'])
           ?.toString(),
       skinTone: (json['skinTone'] ?? json['skin_tone']) as String? ?? 'Medium',
-      skinToneHex: (json['skinToneHex'] as num?)?.toInt() ?? 0xFF8C6258,
+      skinToneHex:
+          (json['skinToneHex'] ?? json['skin_tone_hex'] as num?)?.toInt() ??
+              0xFF8C6258,
       undertone: json['undertone'] as String? ?? 'Warm',
-      undertoneHex: (json['undertoneHex'] as num?)?.toInt() ?? 0xFFDEC4A1,
+      undertoneHex:
+          (json['undertoneHex'] ?? json['undertone_hex'] as num?)?.toInt() ??
+              0xFFDEC4A1,
       personalColor:
           (json['personalColor'] ?? json['personal_color']) as String? ??
               'Warm Autumn',
@@ -190,6 +200,7 @@ class AnalysisResultModel {
 /// Menyimpan referensi ID produk & shade (tidak menduplikasi seluruh isi katalog).
 class AnalysisRecommendationRef {
   final String productId;
+  final String? shadeId;
   final String shadeName;
   final int shadeHex;
   final int ranking;
@@ -197,6 +208,7 @@ class AnalysisRecommendationRef {
 
   const AnalysisRecommendationRef({
     required this.productId,
+    this.shadeId,
     required this.shadeName,
     required this.shadeHex,
     required this.ranking,
@@ -206,6 +218,7 @@ class AnalysisRecommendationRef {
   Map<String, dynamic> toJson() {
     return {
       'productId': productId,
+      if (shadeId != null && shadeId!.isNotEmpty) 'shadeId': shadeId,
       'shadeName': shadeName,
       'shadeHex': shadeHex,
       'ranking': ranking,
@@ -214,8 +227,10 @@ class AnalysisRecommendationRef {
   }
 
   factory AnalysisRecommendationRef.fromJson(Map<String, dynamic> json) {
+    final rawShadeId = (json['shadeId'] ?? json['shade_id'])?.toString().trim();
     return AnalysisRecommendationRef(
       productId: (json['productId'] ?? json['product_id'] ?? '').toString(),
+      shadeId: (rawShadeId != null && rawShadeId.isNotEmpty) ? rawShadeId : null,
       shadeName: (json['shadeName'] ?? json['shade_name'] ?? '').toString(),
       shadeHex: (json['shadeHex'] ?? json['shade_hex'] as num?)?.toInt() ??
           0xFFB6634B,
@@ -231,6 +246,7 @@ class AnalysisHistorySession {
   final String userEmail;
   final String? userId;
   final String? photoUrl;
+  final String? photoPath;
   final String? localPhotoPath;
   final String skinTone;
   final int skinToneHex;
@@ -247,6 +263,7 @@ class AnalysisHistorySession {
     required this.userEmail,
     this.userId,
     this.photoUrl,
+    this.photoPath,
     this.localPhotoPath,
     required this.skinTone,
     required this.skinToneHex,
@@ -263,6 +280,7 @@ class AnalysisHistorySession {
     return AnalysisResultModel(
       analysisId: analysisId,
       photoUrl: photoUrl,
+      photoPath: photoPath,
       localPhotoPath: localPhotoPath,
       createdAt: createdAt,
       skinTone: skinTone,
@@ -282,6 +300,7 @@ class AnalysisHistorySession {
       'userEmail': userEmail,
       if (userId != null) 'userId': userId,
       if (photoUrl != null) 'photoUrl': photoUrl,
+      if (photoPath != null) 'photoPath': photoPath,
       if (localPhotoPath != null) 'localPhotoPath': localPhotoPath,
       'skinTone': skinTone,
       'skinToneHex': skinToneHex,
@@ -309,7 +328,8 @@ class AnalysisHistorySession {
             {'name': 'Muted Sage Olive', 'hex': 0xFF8EAE86},
           ];
 
-    final rawRecs = json['recommendations'] as List?;
+    final rawRecs =
+        (json['recommendations'] ?? json['analysis_recommendations']) as List?;
     final parsedRecs = rawRecs != null
         ? rawRecs
             .whereType<Map>()
@@ -320,6 +340,9 @@ class AnalysisHistorySession {
             )
             .toList()
         : const <AnalysisRecommendationRef>[];
+    if (parsedRecs.length > 1) {
+      parsedRecs.sort((a, b) => a.ranking.compareTo(b.ranking));
+    }
 
     final skinTone =
         (json['skinTone'] ?? json['skin_tone'])?.toString().trim() ?? 'Medium';
@@ -347,6 +370,8 @@ class AnalysisHistorySession {
         (json['photoUrl'] ?? json['photo_url'] ?? json['foto_wajah'])
             ?.toString()
             .trim();
+    final rawPhotoPath =
+        (json['photoPath'] ?? json['photo_path'])?.toString().trim();
 
     return AnalysisHistorySession(
       analysisId: (rawId != null && rawId.isNotEmpty)
@@ -354,15 +379,20 @@ class AnalysisHistorySession {
           : 'hist-${skinTone.toLowerCase()}-${rawDate ?? 'unknown'}',
       userEmail:
           (json['userEmail'] ?? json['email'] ?? '').toString().trim().toLowerCase(),
-      userId: (json['userId'] ?? json['id_pengguna'])?.toString(),
+      userId: (json['userId'] ?? json['user_id'] ?? json['id_pengguna'])
+          ?.toString(),
       photoUrl: (rawPhoto != null && rawPhoto.isNotEmpty) ? rawPhoto : null,
+      photoPath:
+          (rawPhotoPath != null && rawPhotoPath.isNotEmpty) ? rawPhotoPath : null,
       localPhotoPath: json['localPhotoPath']?.toString(),
       skinTone: skinTone.isEmpty ? 'Medium' : skinTone,
-      skinToneHex: (json['skinToneHex'] as num?)?.toInt() ??
-          _defaultSkinToneHex(skinTone),
+      skinToneHex:
+          (json['skinToneHex'] ?? json['skin_tone_hex'] as num?)?.toInt() ??
+              _defaultSkinToneHex(skinTone),
       undertone: undertone.isEmpty ? 'Warm' : undertone,
-      undertoneHex: (json['undertoneHex'] as num?)?.toInt() ??
-          _defaultUndertoneHex(undertone),
+      undertoneHex:
+          (json['undertoneHex'] ?? json['undertone_hex'] as num?)?.toInt() ??
+              _defaultUndertoneHex(undertone),
       personalColor: personalColor.isEmpty ? 'Warm Autumn' : personalColor,
       summary: (json['summary'] ?? json['karakteristik'])?.toString() ??
           'Palet warna referensi yang selaras dengan karakteristik rona kulitmu.',

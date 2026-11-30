@@ -52,6 +52,19 @@ class ProductModel {
 }
 
 class AnalysisResultModel {
+  /// Menormalkan nilai warna integer (baik RGB 24-bit dari PostgreSQL `int4`
+  /// maupun ARGB 32-bit dari Dart) menjadi ARGB 32-bit opaque (`0xFFRRGGBB`).
+  static int normalizeOpaqueColorHex(int rawHex) {
+    if ((rawHex & 0xFF000000) == 0) {
+      return 0xFF000000 | (rawHex & 0xFFFFFF);
+    }
+    return rawHex & 0xFFFFFFFF;
+  }
+
+  /// Mengonversi warna ARGB 32-bit Dart (`0xFFRRGGBB`) menjadi RGB 24-bit positif (`0..16777215`)
+  /// agar aman disimpan pada kolom PostgreSQL `INTEGER` (`int4`) tanpa overflow `22003`.
+  static int toDbRgbInt(int hex) => hex & 0xFFFFFF;
+
   final String? analysisId;
   final String? photoUrl;
   final String? photoPath;
@@ -67,6 +80,9 @@ class AnalysisResultModel {
   final List<Map<String, dynamic>> palette;
   final Map<String, dynamic>? metrics;
   final bool isPremiumLocked;
+  final bool isSavedToHistory;
+  final String? historySaveError;
+  final List<AnalysisRecommendationRef> recommendations;
 
   const AnalysisResultModel({
     this.analysisId,
@@ -90,6 +106,9 @@ class AnalysisResultModel {
     ],
     this.metrics,
     this.isPremiumLocked = true,
+    this.isSavedToHistory = false,
+    this.historySaveError,
+    this.recommendations = const [],
   });
 
   AnalysisResultModel copyWith({
@@ -108,6 +127,10 @@ class AnalysisResultModel {
     List<Map<String, dynamic>>? palette,
     Map<String, dynamic>? metrics,
     bool? isPremiumLocked,
+    bool? isSavedToHistory,
+    String? historySaveError,
+    bool clearHistorySaveError = false,
+    List<AnalysisRecommendationRef>? recommendations,
   }) {
     return AnalysisResultModel(
       analysisId: analysisId ?? this.analysisId,
@@ -125,6 +148,11 @@ class AnalysisResultModel {
       palette: palette ?? this.palette,
       metrics: metrics ?? this.metrics,
       isPremiumLocked: isPremiumLocked ?? this.isPremiumLocked,
+      isSavedToHistory: isSavedToHistory ?? this.isSavedToHistory,
+      historySaveError: clearHistorySaveError
+          ? null
+          : (historySaveError ?? this.historySaveError),
+      recommendations: recommendations ?? this.recommendations,
     );
   }
 
@@ -145,6 +173,9 @@ class AnalysisResultModel {
       'palette': palette,
       if (metrics != null) 'metrics': metrics,
       'isPremiumLocked': isPremiumLocked,
+      'isSavedToHistory': isSavedToHistory,
+      if (recommendations.isNotEmpty)
+        'recommendations': recommendations.map((r) => r.toJson()).toList(),
     };
   }
 
@@ -161,6 +192,20 @@ class AnalysisResultModel {
             {'name': 'Muted Sage Olive', 'hex': 0xFF8EAE86},
           ];
 
+    final rawSkinHex = (json['skinToneHex'] ?? json['skin_tone_hex']) as num?;
+    final rawUtHex = (json['undertoneHex'] ?? json['undertone_hex']) as num?;
+    final rawRecs = json['recommendations'] as List?;
+    final parsedRecs = rawRecs != null
+        ? rawRecs
+            .whereType<Map>()
+            .map(
+              (e) => AnalysisRecommendationRef.fromJson(
+                Map<String, dynamic>.from(e),
+              ),
+            )
+            .toList()
+        : const <AnalysisRecommendationRef>[];
+
     return AnalysisResultModel(
       analysisId: (json['analysisId'] ?? json['analysis_id'] ?? json['id'])
           ?.toString(),
@@ -174,13 +219,13 @@ class AnalysisResultModel {
               json['tanggal_analisis'])
           ?.toString(),
       skinTone: (json['skinTone'] ?? json['skin_tone']) as String? ?? 'Medium',
-      skinToneHex:
-          (json['skinToneHex'] ?? json['skin_tone_hex'] as num?)?.toInt() ??
-              0xFF8C6258,
+      skinToneHex: rawSkinHex != null
+          ? normalizeOpaqueColorHex(rawSkinHex.toInt())
+          : 0xFF8C6258,
       undertone: json['undertone'] as String? ?? 'Warm',
-      undertoneHex:
-          (json['undertoneHex'] ?? json['undertone_hex'] as num?)?.toInt() ??
-              0xFFDEC4A1,
+      undertoneHex: rawUtHex != null
+          ? normalizeOpaqueColorHex(rawUtHex.toInt())
+          : 0xFFDEC4A1,
       personalColor:
           (json['personalColor'] ?? json['personal_color']) as String? ??
               'Warm Autumn',
@@ -192,6 +237,8 @@ class AnalysisResultModel {
           ? Map<String, dynamic>.from(json['metrics'] as Map)
           : null,
       isPremiumLocked: json['isPremiumLocked'] as bool? ?? true,
+      isSavedToHistory: json['isSavedToHistory'] as bool? ?? false,
+      recommendations: parsedRecs,
     );
   }
 }
@@ -228,12 +275,14 @@ class AnalysisRecommendationRef {
 
   factory AnalysisRecommendationRef.fromJson(Map<String, dynamic> json) {
     final rawShadeId = (json['shadeId'] ?? json['shade_id'])?.toString().trim();
+    final rawShadeHex = (json['shadeHex'] ?? json['shade_hex']) as num?;
     return AnalysisRecommendationRef(
       productId: (json['productId'] ?? json['product_id'] ?? '').toString(),
       shadeId: (rawShadeId != null && rawShadeId.isNotEmpty) ? rawShadeId : null,
       shadeName: (json['shadeName'] ?? json['shade_name'] ?? '').toString(),
-      shadeHex: (json['shadeHex'] ?? json['shade_hex'] as num?)?.toInt() ??
-          0xFFB6634B,
+      shadeHex: rawShadeHex != null
+          ? AnalysisResultModel.normalizeOpaqueColorHex(rawShadeHex.toInt())
+          : 0xFFB6634B,
       ranking: (json['ranking'] as num?)?.toInt() ?? 1,
       score: (json['score'] as num?)?.toInt() ?? 0,
     );
@@ -290,6 +339,8 @@ class AnalysisHistorySession {
       personalColor: personalColor,
       summary: summary,
       palette: palette,
+      isSavedToHistory: true,
+      recommendations: recommendations,
     );
   }
 
@@ -373,6 +424,9 @@ class AnalysisHistorySession {
     final rawPhotoPath =
         (json['photoPath'] ?? json['photo_path'])?.toString().trim();
 
+    final rawSkinHex = (json['skinToneHex'] ?? json['skin_tone_hex']) as num?;
+    final rawUtHex = (json['undertoneHex'] ?? json['undertone_hex']) as num?;
+
     return AnalysisHistorySession(
       analysisId: (rawId != null && rawId.isNotEmpty)
           ? rawId
@@ -386,13 +440,13 @@ class AnalysisHistorySession {
           (rawPhotoPath != null && rawPhotoPath.isNotEmpty) ? rawPhotoPath : null,
       localPhotoPath: json['localPhotoPath']?.toString(),
       skinTone: skinTone.isEmpty ? 'Medium' : skinTone,
-      skinToneHex:
-          (json['skinToneHex'] ?? json['skin_tone_hex'] as num?)?.toInt() ??
-              _defaultSkinToneHex(skinTone),
+      skinToneHex: rawSkinHex != null
+          ? AnalysisResultModel.normalizeOpaqueColorHex(rawSkinHex.toInt())
+          : _defaultSkinToneHex(skinTone),
       undertone: undertone.isEmpty ? 'Warm' : undertone,
-      undertoneHex:
-          (json['undertoneHex'] ?? json['undertone_hex'] as num?)?.toInt() ??
-              _defaultUndertoneHex(undertone),
+      undertoneHex: rawUtHex != null
+          ? AnalysisResultModel.normalizeOpaqueColorHex(rawUtHex.toInt())
+          : _defaultUndertoneHex(undertone),
       personalColor: personalColor.isEmpty ? 'Warm Autumn' : personalColor,
       summary: (json['summary'] ?? json['karakteristik'])?.toString() ??
           'Palet warna referensi yang selaras dengan karakteristik rona kulitmu.',

@@ -35,6 +35,7 @@ class _LoadingPageState extends State<LoadingPage> {
   double _progress = 0.25;
   String _statusText = 'Memeriksa pencahayaan dan area wajah...';
   bool _isAnalyzing = true;
+  bool _hasStartedAnalysis = false;
   Timer? _transitionTimer;
 
   @override
@@ -50,6 +51,9 @@ class _LoadingPageState extends State<LoadingPage> {
   }
 
   Future<void> _runAnalysis() async {
+    if (_hasStartedAnalysis) return;
+    _hasStartedAnalysis = true;
+
     final payload = widget.capturePayload;
     final analysisId = (payload?.analysisId != null &&
             payload!.analysisId!.trim().isNotEmpty)
@@ -77,7 +81,7 @@ class _LoadingPageState extends State<LoadingPage> {
       _statusText = 'Menyimpan hasil dan menyiapkan rekomendasi...';
     });
 
-    // Persiapkan foto analisis (simpan salinan lokal persisten + coba upload ke Supabase Storage)
+    // Persiapkan foto analisis (simpan salinan lokal persisten + upload ke Supabase Storage)
     Uint8List? photoBytes = payload?.imageBytes;
     if ((photoBytes == null || photoBytes.isEmpty) &&
         payload?.imagePath != null &&
@@ -94,6 +98,8 @@ class _LoadingPageState extends State<LoadingPage> {
     String? localPhotoPath;
     String? remotePhotoUrl;
     String? remotePhotoPath;
+    bool uploadFailedOnSupabase = false;
+
     if (photoBytes != null && photoBytes.isNotEmpty) {
       final userKey = widget.userId ?? widget.userEmail;
       localPhotoPath = await AnalysisHistoryStore.saveLocalAnalysisPhoto(
@@ -101,14 +107,19 @@ class _LoadingPageState extends State<LoadingPage> {
         analysisId: analysisId,
         bytes: photoBytes,
       );
-      if (widget.analyzerOverride == null) {
+      if (widget.analyzerOverride == null &&
+          ApiService.isSupabaseAuthenticated) {
         final uploaded = await ApiService.uploadAnalysisPhotoWithPath(
           userKey: userKey,
           analysisId: analysisId,
           bytes: photoBytes,
         );
-        remotePhotoPath = uploaded?.storagePath;
-        remotePhotoUrl = uploaded?.signedUrl;
+        if (uploaded != null) {
+          remotePhotoPath = uploaded.storagePath;
+          remotePhotoUrl = uploaded.signedUrl;
+        } else {
+          uploadFailedOnSupabase = true;
+        }
       }
     }
 
@@ -124,7 +135,7 @@ class _LoadingPageState extends State<LoadingPage> {
     }
 
     final createdAt = AnalysisHistoryStore.formatTimestamp(DateTime.now());
-    final enrichedResult = rawResult.copyWith(
+    final baseResult = rawResult.copyWith(
       analysisId: analysisId,
       photoUrl: remotePhotoUrl,
       photoPath: remotePhotoPath,
@@ -133,10 +144,12 @@ class _LoadingPageState extends State<LoadingPage> {
     );
     final recRefs = AnalysisHistoryStore.buildRecommendationRefs(
       catalog: catalog,
-      analysis: enrichedResult,
+      analysis: baseResult,
     );
 
     // Auto-save tepat 1 kali dengan idempotensi `1 analysisId = 1 history record`
+    bool savedOk = false;
+    String? saveError;
     if (widget.analyzerOverride != null) {
       AnalysisHistoryStore.upsertSession(
         AnalysisHistorySession(
@@ -146,42 +159,64 @@ class _LoadingPageState extends State<LoadingPage> {
           photoUrl: remotePhotoUrl,
           photoPath: remotePhotoPath,
           localPhotoPath: localPhotoPath,
-          skinTone: enrichedResult.skinTone,
-          skinToneHex: enrichedResult.skinToneHex,
-          undertone: enrichedResult.undertone,
-          undertoneHex: enrichedResult.undertoneHex,
-          personalColor: enrichedResult.personalColor,
-          summary: enrichedResult.summary,
-          palette: enrichedResult.palette,
+          skinTone: baseResult.skinTone,
+          skinToneHex: baseResult.skinToneHex,
+          undertone: baseResult.undertone,
+          undertoneHex: baseResult.undertoneHex,
+          personalColor: baseResult.personalColor,
+          summary: baseResult.summary,
+          palette: baseResult.palette,
           createdAt: createdAt,
           recommendations: recRefs,
         ),
       );
+      savedOk = true;
+    } else if (uploadFailedOnSupabase) {
+      // Jangan menyimpan history ke Supabase seolah foto sudah tersimpan bila upload foto gagal
+      savedOk = false;
+      saveError = ApiService.lastHistoryError ??
+          'Gagal mengunggah foto analisis ke Supabase Storage.';
     } else {
-      await ApiService.saveHistory(
+      savedOk = await ApiService.saveHistory(
         analysisId: analysisId,
         userId: widget.userId,
         email: widget.userEmail,
         photoUrl: remotePhotoUrl,
         photoPath: remotePhotoPath,
         localPhotoPath: localPhotoPath,
+        photoBytes: photoBytes,
         createdAt: createdAt,
-        skinTone: enrichedResult.skinTone,
-        skinToneHex: enrichedResult.skinToneHex,
-        undertone: enrichedResult.undertone,
-        undertoneHex: enrichedResult.undertoneHex,
-        personalColor: enrichedResult.personalColor,
-        palette: enrichedResult.palette,
+        skinTone: baseResult.skinTone,
+        skinToneHex: baseResult.skinToneHex,
+        undertone: baseResult.undertone,
+        undertoneHex: baseResult.undertoneHex,
+        personalColor: baseResult.personalColor,
+        palette: baseResult.palette,
         recommendations: recRefs,
-        karakteristik: enrichedResult.summary,
+        karakteristik: baseResult.summary,
+        confidence: baseResult.confidence,
+        metrics: baseResult.metrics,
       );
+      if (!savedOk) {
+        saveError = ApiService.lastHistoryError ??
+            'Gagal menyimpan hasil analisis ke riwayat server.';
+      }
     }
+
+    final enrichedResult = baseResult.copyWith(
+      isSavedToHistory: savedOk,
+      historySaveError: saveError,
+      clearHistorySaveError: savedOk,
+      recommendations: recRefs,
+    );
 
     if (!mounted) return;
     setState(() {
       _progress = 1.0;
       _isAnalyzing = false;
-      _statusText = 'Analisis selesai! Membuka hasil warna kulitmu...';
+      _statusText = savedOk
+          ? 'Analisis selesai! Membuka hasil warna kulitmu...'
+          : 'Analisis selesai, tetapi penyimpanan ke server gagal.';
     });
 
     if (widget.autoTransitionDelay == Duration.zero) {

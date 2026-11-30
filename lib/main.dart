@@ -964,6 +964,18 @@ class _MainMobileShellState extends State<MainMobileShell>
                   duration: Duration(seconds: 2),
                 ),
               );
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  backgroundColor: const Color(0xFF9E3A3A),
+                  content: Text(
+                    ApiService.lastHistoryError ??
+                        'Gagal menghapus riwayat analisis di server.',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  duration: const Duration(seconds: 3),
+                ),
+              );
             }
           },
           onSelectProduct: (prod) {

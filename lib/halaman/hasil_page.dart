@@ -33,24 +33,56 @@ class HasilPage extends StatefulWidget {
 
 class _HasilPageState extends State<HasilPage> {
   bool _isSaved = false;
+  bool _isSaving = false;
+  String? _saveErrorMsg;
 
   @override
   void initState() {
     super.initState();
-    final aid = widget.analysisResult.analysisId;
-    if (aid != null && aid.isNotEmpty) {
+    final res = widget.analysisResult;
+    final aid = res.analysisId;
+    if (ApiService.isSupabaseAuthenticated) {
+      _isSaved = res.isSavedToHistory;
+    } else if (aid != null && aid.isNotEmpty) {
       _isSaved = AnalysisHistoryStore.hasSession(widget.userEmail, aid);
+    }
+    _saveErrorMsg = res.historySaveError;
+
+    if (_saveErrorMsg != null && _saveErrorMsg!.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFF9E3A3A),
+            content: Text(
+              _saveErrorMsg!,
+              style: const TextStyle(fontSize: 12),
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      });
     }
   }
 
   Future<void> _handleSaveResult() async {
+    if (_isSaving) return;
     final res = widget.analysisResult;
-    final alreadySaved = _isSaved &&
-        res.analysisId != null &&
-        AnalysisHistoryStore.hasSession(widget.userEmail, res.analysisId!);
+    final bool alreadySaved = _isSaved &&
+        (ApiService.isSupabaseAuthenticated ||
+            (res.analysisId != null &&
+                AnalysisHistoryStore.hasSession(
+                  widget.userEmail,
+                  res.analysisId!,
+                )));
 
     if (!alreadySaved) {
-      await ApiService.saveHistory(
+      setState(() {
+        _isSaving = true;
+        _saveErrorMsg = null;
+      });
+
+      final bool ok = await ApiService.saveHistory(
         analysisId: res.analysisId,
         userId: widget.userId,
         email: widget.userEmail,
@@ -64,12 +96,39 @@ class _HasilPageState extends State<HasilPage> {
         undertoneHex: res.undertoneHex,
         personalColor: res.personalColor,
         palette: res.palette,
+        recommendations: res.recommendations,
         karakteristik: res.summary,
+        confidence: res.confidence,
+        metrics: res.metrics,
       );
-    }
-    if (!mounted) return;
-    setState(() => _isSaved = true);
-    if (!alreadySaved) {
+
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+
+      if (!ok) {
+        final errMsg = ApiService.lastHistoryError ??
+            'Gagal menyimpan hasil analisis ke riwayat server.';
+        setState(() {
+          _isSaved = false;
+          _saveErrorMsg = errMsg;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFF9E3A3A),
+            content: Text(
+              errMsg,
+              style: const TextStyle(fontSize: 12),
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+        return;
+      }
+
+      setState(() {
+        _isSaved = true;
+        _saveErrorMsg = null;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           backgroundColor: CocokinColors.textDark,
@@ -81,6 +140,7 @@ class _HasilPageState extends State<HasilPage> {
         ),
       );
     }
+
     if (widget.onGoToRiwayat != null) {
       widget.onGoToRiwayat!();
     }
@@ -471,10 +531,29 @@ class _HasilPageState extends State<HasilPage> {
           ),
         ),
         const SizedBox(height: 10),
+        if (_saveErrorMsg != null && _saveErrorMsg!.isNotEmpty) ...[
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFBEAEA),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFE2B3B3)),
+            ),
+            child: Text(
+              _saveErrorMsg!,
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: Color(0xFF9E3A3A),
+              ),
+            ),
+          ),
+        ],
         SizedBox(
           width: double.infinity,
           child: OutlinedButton(
-            onPressed: _handleSaveResult,
+            onPressed: _isSaving ? null : _handleSaveResult,
             style: OutlinedButton.styleFrom(
               foregroundColor: CocokinColors.textDark,
               side: const BorderSide(color: CocokinColors.borderCard),
@@ -484,9 +563,11 @@ class _HasilPageState extends State<HasilPage> {
               ),
             ),
             child: Text(
-              _isSaved
-                  ? 'Lihat Riwayat Hasil Analisis'
-                  : 'Simpan & Lihat Riwayat Analisis',
+              _isSaving
+                  ? 'Menyimpan ke Riwayat...'
+                  : (_isSaved
+                      ? 'Lihat Riwayat Hasil Analisis'
+                      : 'Simpan & Lihat Riwayat Analisis'),
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,

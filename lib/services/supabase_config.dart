@@ -24,6 +24,7 @@ class SupabaseConfig {
   static String? _testUrlOverride;
   static String? _testAnonKeyOverride;
   static bool _initialized = false;
+  static String? _lastInitError;
 
   static String get url => (_testUrlOverride ?? _envUrl).trim();
   static String get anonKey => (_testAnonKeyOverride ?? _envAnonKey).trim();
@@ -33,6 +34,7 @@ class SupabaseConfig {
 
   static bool get isConfigured => url.isNotEmpty && anonKey.isNotEmpty;
   static bool get isInitialized => _initialized;
+  static String? get lastInitError => _lastInitError;
 
   static String get restBaseUrl => isConfigured ? '$url/rest/v1' : '';
 
@@ -40,8 +42,14 @@ class SupabaseConfig {
   /// sudah diberikan via `--dart-define`. Aman dipanggil berulang kali maupun di widget test.
   static Future<bool> initializeIfConfigured() async {
     if (_initialized) return true;
-    if (!isConfigured) return false;
+    if (!isConfigured) {
+      _lastInitError =
+          'SUPABASE_URL atau SUPABASE_ANON_KEY kosong (jalankan dengan --dart-define-from-file=.env.json).';
+      debugPrint('[SupabaseConfig] $_lastInitError');
+      return false;
+    }
     try {
+      _lastInitError = null;
       await Supabase.initialize(
         url: url,
         publishableKey: anonKey,
@@ -50,8 +58,13 @@ class SupabaseConfig {
         ),
       );
       _initialized = true;
+      debugPrint(
+        '[SupabaseConfig] Supabase berhasil diinisialisasi (clientOrNull != null).',
+      );
       return true;
-    } catch (_) {
+    } catch (e, st) {
+      _lastInitError = '${e.runtimeType}: $e';
+      debugPrint('[SupabaseConfig] Supabase.initialize gagal: $_lastInitError\n$st');
       return false;
     }
   }
@@ -62,7 +75,8 @@ class SupabaseConfig {
     if (!_initialized) return null;
     try {
       return Supabase.instance.client;
-    } catch (_) {
+    } catch (e) {
+      _lastInitError ??= '${e.runtimeType}: $e';
       return null;
     }
   }
@@ -77,5 +91,6 @@ class SupabaseConfig {
   static void resetTestOverrides() {
     _testUrlOverride = null;
     _testAnonKeyOverride = null;
+    _lastInitError = null;
   }
 }

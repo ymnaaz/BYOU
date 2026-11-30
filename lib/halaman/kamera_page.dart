@@ -108,6 +108,7 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
   bool _openedSettings = false;
 
   bool _isPreviewStep = false;
+  bool _isSubmittingAnalysis = false;
   Uint8List? _selectedBytes;
   String _selectedPath = '';
   String _selectedLabel = 'Foto Wajah';
@@ -450,6 +451,7 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
     _transformController.value = Matrix4.identity();
     setState(() {
       _isPreviewStep = false;
+      _isSubmittingAnalysis = false;
       _selectedBytes = null;
       _selectedPath = '';
     });
@@ -760,18 +762,21 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: () {
-                widget.onCapture(
-                  KameraCapturePayload(
-                    analysisId: AnalysisHistoryStore.generateAnalysisId(),
-                    imagePath: _selectedPath.isNotEmpty
-                        ? _selectedPath
-                        : 'kamera_wajah.png',
-                    imageBytes: _selectedBytes,
-                    label: _selectedLabel,
-                  ),
-                );
-              },
+              onPressed: _isSubmittingAnalysis
+                  ? null
+                  : () {
+                      setState(() => _isSubmittingAnalysis = true);
+                      widget.onCapture(
+                        KameraCapturePayload(
+                          analysisId: AnalysisHistoryStore.generateAnalysisId(),
+                          imagePath: _selectedPath.isNotEmpty
+                              ? _selectedPath
+                              : 'kamera_wajah.png',
+                          imageBytes: _selectedBytes,
+                          label: _selectedLabel,
+                        ),
+                      );
+                    },
               style: ElevatedButton.styleFrom(
                 backgroundColor: CocokinColors.primaryMauve,
                 foregroundColor: Colors.white,

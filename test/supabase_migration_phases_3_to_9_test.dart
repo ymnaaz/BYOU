@@ -251,9 +251,88 @@ void main() {
         '$sampleUserUuid/anl_12345_ab.jpg',
       );
       expect(
+        ApiService.buildAnalysisPhotoPath(
+          userId: sampleUserUuid,
+          analysisId: 'anl_12345_ab',
+          extension: 'png',
+        ),
+        '$sampleUserUuid/anl_12345_ab.png',
+      );
+      expect(
         ApiService.buildProfilePhotoPath(userId: sampleUserUuid),
         '$sampleUserUuid/avatar.jpg',
       );
+      expect(
+        ApiService.isValidUserStoragePath(
+          '$sampleUserUuid/anl_12345_ab.png',
+          sampleUserUuid,
+        ),
+        isTrue,
+      );
+      expect(
+        ApiService.isValidUserStoragePath(
+          r'C:\Users\ASUS\photo.jpg',
+          sampleUserUuid,
+        ),
+        isFalse,
+      );
+      expect(
+        ApiService.isValidUserStoragePath(
+          '/data/user/0/io.cocokin.app/cache/photo.jpg',
+          sampleUserUuid,
+        ),
+        isFalse,
+      );
+      expect(
+        ApiService.isValidUserStoragePath(
+          '99999999-9999-4999-8999-999999999999/anl_1.jpg',
+          sampleUserUuid,
+        ),
+        isFalse,
+      );
+    });
+
+    test('Konversi warna RGB 24-bit int4 PostgreSQL <-> ARGB 32-bit opaque berjalan lossless tanpa overflow', () {
+      const int argbSkin = 0xFF8C6258;
+      const int argbShade = 0xFFB6634B;
+      final int dbSkin = AnalysisResultModel.toDbRgbInt(argbSkin);
+      final int dbShade = AnalysisResultModel.toDbRgbInt(argbShade);
+
+      // Wajib muat pada PostgreSQL signed 32-bit INTEGER (maks 2147483647)
+      expect(dbSkin, lessThanOrEqualTo(2147483647));
+      expect(dbSkin, greaterThanOrEqualTo(0));
+      expect(dbShade, lessThanOrEqualTo(2147483647));
+
+      final session = ApiService.mapSupabaseHistoryRow(
+        {
+          'id': '44444444-4444-4444-8444-444444444444',
+          'analysis_id': 'anl_int4_roundtrip',
+          'user_id': sampleUserUuid,
+          'photo_path': '$sampleUserUuid/anl_int4_roundtrip.png',
+          'skin_tone': 'Medium',
+          'skin_tone_hex': dbSkin,
+          'undertone': 'Warm',
+          'undertone_hex': AnalysisResultModel.toDbRgbInt(0xFFDEC4A1),
+          'personal_color': 'Warm Autumn',
+          'summary': 'Roundtrip int4.',
+          'created_at': '2026-11-30T16:00:00Z',
+          'analysis_recommendations': [
+            {
+              'product_id': sampleProductUuid,
+              'shade_id': sampleShade1Uuid,
+              'shade_name': 'Warm Terracotta',
+              'shade_hex': dbShade,
+              'ranking': 1,
+              'score': 7,
+            },
+          ],
+        },
+        userEmail: 'yumna@gmail.com',
+      );
+
+      expect(session.skinToneHex, argbSkin);
+      expect(session.undertoneHex, 0xFFDEC4A1);
+      expect(session.recommendations.single.shadeHex, argbShade);
     });
 
     test('Helper Storage mengembalikan null dengan aman saat Supabase belum dikonfigurasi', () async {

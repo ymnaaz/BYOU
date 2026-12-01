@@ -1,4 +1,4 @@
-# Cocokin
+# BYOU
 
 Aplikasi mobile Personal Color Analysis & Rekomendasi Makeup untuk mata kuliah Implementasi dan Pengembangan Perangkat Lunak (IPPL).
 

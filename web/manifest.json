@@ -1,11 +1,11 @@
 {
-    "name": "cocokin",
-    "short_name": "cocokin",
+    "name": "BYOU",
+    "short_name": "BYOU",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F7F3EE",
     "theme_color": "#8D5B5B",
-    "description": "Personal Color Analysis & Rekomendasi Makeup",
+    "description": "BYOU — Personal Color & Makeup",
     "orientation": "portrait-primary",
     "prefer_related_applications": false
 }

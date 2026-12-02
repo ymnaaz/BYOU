@@ -48,7 +48,7 @@ class _PremiumPageState extends State<PremiumPage> {
         ),
         const SizedBox(height: 4),
         const Text(
-          'COCOKIN Premium',
+          'BYOU Premium',
           style: TextStyle(
             fontFamily: 'Georgia',
             fontSize: 25,

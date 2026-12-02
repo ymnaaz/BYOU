@@ -300,7 +300,7 @@ class _AuthPageState extends State<AuthPage> {
           Text(
             isReg
                 ? 'Daftar untuk memulai analisis personal color.'
-                : 'Masuk ke akun Cocokin untuk memulai analisis.',
+                : 'Masuk ke akun BYOU untuk memulai analisis.',
             style: const TextStyle(fontSize: 13, color: CocokinColors.textBody),
           ),
           const SizedBox(height: 18),

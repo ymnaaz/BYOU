@@ -201,7 +201,7 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
           const SnackBar(
             backgroundColor: CocokinColors.textDark,
             content: Text(
-              'Buka Pengaturan HP > Aplikasi > Cocokin > Izin untuk mengaktifkan kamera.',
+              'Buka Pengaturan HP > Aplikasi > BYOU > Izin untuk mengaktifkan kamera.',
               style: TextStyle(fontSize: 12),
             ),
           ),
@@ -213,7 +213,7 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
           const SnackBar(
             backgroundColor: CocokinColors.textDark,
             content: Text(
-              'Buka Pengaturan HP > Aplikasi > Cocokin > Izin untuk mengaktifkan kamera.',
+              'Buka Pengaturan HP > Aplikasi > BYOU > Izin untuk mengaktifkan kamera.',
               style: TextStyle(fontSize: 12),
             ),
           ),
@@ -528,7 +528,7 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
         GestureDetector(
           onLongPress: _showServerIpDialog,
           child: const Text(
-            'COCOKIN COLOR ANALYSIS',
+            'BYOU COLOR ANALYSIS',
             style: TextStyle(
               fontSize: 10.5,
               letterSpacing: 1.2,

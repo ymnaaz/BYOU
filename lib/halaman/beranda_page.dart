@@ -107,7 +107,7 @@ class BerandaPage extends StatelessWidget {
           child: Column(
             children: [
               const Text(
-                'CARA KERJA COCOKIN',
+                'CARA KERJA BYOU',
                 style: TextStyle(
                   fontSize: 10.5,
                   letterSpacing: 1.2,
@@ -621,7 +621,7 @@ class BerandaPage extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         const Text(
-          'Kenali setiap tahapan Cocokin, mulai dari persiapan foto hingga memahami hasil analisis dan memilih produk yang sesuai.',
+          'Kenali setiap tahapan BYOU, mulai dari persiapan foto hingga memahami hasil analisis dan memilih produk yang sesuai.',
           style: TextStyle(fontSize: 13, color: CocokinColors.textBody),
         ),
         const SizedBox(height: 18),
@@ -671,7 +671,7 @@ class BerandaPage extends StatelessWidget {
         const SizedBox(height: 12),
         _buildStageCard(
           stage: 'TAHAP 01',
-          title: 'Masuk ke Cocokin',
+          title: 'Masuk ke BYOU',
           desc: 'Buat akun atau masuk melalui halaman login sebelum memulai pengambilan foto.',
         ),
         const SizedBox(height: 10),
@@ -744,7 +744,7 @@ class BerandaPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'TENTANG COCOKIN',
+          'TENTANG BYOU',
           style: TextStyle(
             fontSize: 10.5,
             letterSpacing: 1.2,
@@ -765,7 +765,7 @@ class BerandaPage extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         const Text(
-          'Cocokin hadir untuk membantu kamu mengenali karakteristik warna kulit dan memahami referensi makeup yang sesuai agar setiap pilihan terasa lebih terarah dan personal.',
+          'BYOU hadir untuk membantu kamu mengenali karakteristik warna kulit dan memahami referensi makeup yang sesuai agar setiap pilihan terasa lebih terarah dan personal.',
           style: TextStyle(fontSize: 13, color: CocokinColors.textBody),
         ),
         const SizedBox(height: 16),
@@ -798,7 +798,7 @@ class BerandaPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Apa itu Cocokin?',
+                'Apa itu BYOU?',
                 style: TextStyle(
                   fontFamily: 'Georgia',
                   fontSize: 18,
@@ -808,7 +808,7 @@ class BerandaPage extends StatelessWidget {
               ),
               SizedBox(height: 6),
               Text(
-                'Cocokin merupakan rancangan aplikasi personal color analysis yang membantu pengguna memahami skin tone, undertone, dan personal color, serta menemukan referensi makeup berdasarkan hasil analisis.',
+                'BYOU — Personal Color & Makeup merupakan aplikasi personal color analysis yang membantu pengguna memahami skin tone, undertone, dan personal color, serta menemukan referensi makeup berdasarkan hasil analisis.',
                 style: TextStyle(fontSize: 12.5, color: CocokinColors.textBody),
               ),
             ],

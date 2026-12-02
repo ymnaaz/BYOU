@@ -46,7 +46,7 @@ class CocokinApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Cocokin',
+      title: 'BYOU',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         scaffoldBackgroundColor: CocokinColors.bgMain,
@@ -715,7 +715,7 @@ class _MainMobileShellState extends State<MainMobileShell>
                   _saveSessionState();
                 },
                 child: const Text(
-                  'cocokin.',
+                  'BYOU',
                   style: TextStyle(
                     fontFamily: 'Georgia',
                     fontSize: 23,
@@ -815,7 +815,7 @@ class _MainMobileShellState extends State<MainMobileShell>
       case 'carakerja':
         return 'Cara Kerja';
       case 'premium':
-        return 'COCOKIN Premium';
+        return 'BYOU Premium';
       default:
         return '';
     }

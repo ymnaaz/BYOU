@@ -403,7 +403,7 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
         Text(
           hasAnalysis
               ? 'Temukan makeup produk\nyang cocok untukmu!'
-              : 'Katalog Produk\nMakeup COCOKIN',
+              : 'Katalog Produk\nMakeup BYOU',
           style: const TextStyle(
             fontSize: 21,
             height: 1.25,

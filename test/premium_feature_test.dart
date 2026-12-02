@@ -204,7 +204,7 @@ void main() {
         ),
       );
 
-      expect(find.text('COCOKIN Premium'), findsOneWidget);
+      expect(find.text('BYOU Premium'), findsOneWidget);
       expect(find.text('Lihat Personal Color'), findsOneWidget);
       expect(find.text('Lihat semua rekomendasi produk'), findsOneWidget);
       expect(find.text('Upgrade Premium'), findsOneWidget);

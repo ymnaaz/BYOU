@@ -566,7 +566,7 @@ class _ProfilPageState extends State<ProfilPage> {
       builder: (ctx) => AlertDialog(
         backgroundColor: CocokinColors.bgMain,
         title: const Text(
-          'Tentang Cocokin',
+          'Tentang BYOU',
           style: TextStyle(
             fontFamily: 'Georgia',
             fontSize: 18,
@@ -579,7 +579,7 @@ class _ProfilPageState extends State<ProfilPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Versi 1.0.0',
+              'BYOU — Personal Color & Makeup • Versi 1.0.0',
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 12.5,
@@ -588,7 +588,7 @@ class _ProfilPageState extends State<ProfilPage> {
             ),
             SizedBox(height: 8),
             Text(
-              'Cocokin membantu kamu mengenali skin tone, undertone, dan kategori personal color untuk memilih shade makeup yang paling sesuai.',
+              'BYOU membantu kamu mengenali skin tone, undertone, dan kategori personal color untuk memilih shade makeup yang paling sesuai.',
               style: TextStyle(
                 fontSize: 12.5,
                 color: CocokinColors.textBody,
@@ -1355,8 +1355,8 @@ class _ProfilPageState extends State<ProfilPage> {
         const SizedBox(height: 8),
         _buildMenuTile(
           icon: Icons.info_outline_rounded,
-          title: 'Tentang Cocokin',
-          subtitle: 'Informasi aplikasi versi 1.0.0',
+          title: 'Tentang BYOU',
+          subtitle: 'BYOU — Personal Color & Makeup (v1.0.0)',
           onTap: _showAboutDialog,
         ),
 

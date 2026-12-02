@@ -5,6 +5,7 @@ import '../main.dart';
 import '../models/product_model.dart';
 import '../services/api_service.dart';
 import '../services/premium_access_helper.dart';
+import '../services/supabase_config.dart';
 import 'rekomendasi_page.dart';
 
 /// Halaman Detail Sesi Riwayat Analisis.
@@ -41,23 +42,47 @@ class DetailRiwayatPage extends StatefulWidget {
 
 class _DetailRiwayatPageState extends State<DetailRiwayatPage> {
   late List<Map<String, dynamic>> _catalog;
+  late AnalysisHistorySession _session;
 
   @override
   void initState() {
     super.initState();
+    _session = widget.session;
     _catalog = widget.initialCatalog ?? kCatalogProducts;
     if (widget.initialCatalog == null) {
-      _loadCatalog();
+      _loadCatalogAndFreshDetail();
     }
   }
 
-  Future<void> _loadCatalog() async {
+  @override
+  void didUpdateWidget(covariant DetailRiwayatPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session.analysisId != widget.session.analysisId) {
+      _session = widget.session;
+      if (widget.initialCatalog == null) {
+        _loadCatalogAndFreshDetail();
+      }
+    }
+  }
+
+  Future<void> _loadCatalogAndFreshDetail() async {
     try {
       final fetched = await ApiService.fetchProducts();
       if (mounted && fetched.isNotEmpty) {
         setState(() => _catalog = fetched);
       }
     } catch (_) {}
+
+    if (SupabaseConfig.clientOrNull != null) {
+      final fresh = await ApiService.fetchHistoryDetail(
+        analysisId: _session.analysisId,
+        email: _session.userEmail,
+        localPhotoPath: _session.localPhotoPath,
+      );
+      if (mounted && fresh != null) {
+        setState(() => _session = fresh);
+      }
+    }
   }
 
   /// Resolusi referensi produk & shade milik sesi historis terhadap katalog produk.
@@ -76,7 +101,7 @@ class _DetailRiwayatPageState extends State<DetailRiwayatPage> {
     }
 
     final resolved = <Map<String, dynamic>>[];
-    for (final ref in widget.session.recommendations) {
+    for (final ref in _session.recommendations) {
       final base = byId[ref.productId];
       if (base != null) {
         final copy = Map<String, dynamic>.from(base);
@@ -91,8 +116,8 @@ class _DetailRiwayatPageState extends State<DetailRiwayatPage> {
   }
 
   Widget _buildSessionPhoto() {
-    final url = widget.session.photoUrl;
-    final localPath = widget.session.localPhotoPath;
+    final url = _session.photoUrl;
+    final localPath = _session.localPhotoPath;
 
     Widget buildLocalOrPlaceholder() {
       if (!kIsWeb && localPath != null && localPath.isNotEmpty) {
@@ -155,7 +180,7 @@ class _DetailRiwayatPageState extends State<DetailRiwayatPage> {
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.session;
+    final s = _session;
     final historicalProducts = _resolveHistoricalProducts();
     final visibleProducts = filterProductsByAccountType(
       historicalProducts,

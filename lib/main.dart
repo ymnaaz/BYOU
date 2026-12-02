@@ -99,12 +99,22 @@ class _MainMobileShellState extends State<MainMobileShell>
     _restoreSessionState();
     _initSupabaseAuthListener();
     _restoreSupabaseAuthSession();
-    if (loggedInUser != null) {
+    if (_hasValidActiveSession) {
       _refreshMembershipFromSupabase();
       if (_latestAnalysisResult == null) {
         _syncLatestAnalysisFromHistory();
       }
     }
+  }
+
+  /// Memastikan sesi pengguna benar-benar memiliki `auth.currentUser` yang valid
+  /// apabila Supabase Cloud dikonfigurasi (`SupabaseConfig.clientOrNull != null`).
+  bool get _hasValidActiveSession {
+    final client = SupabaseConfig.clientOrNull;
+    if (client != null) {
+      return loggedInUser != null && client.auth.currentUser != null;
+    }
+    return loggedInUser != null;
   }
 
   void _initSupabaseAuthListener() {
@@ -122,10 +132,28 @@ class _MainMobileShellState extends State<MainMobileShell>
   }
 
   /// Memulihkan atau menyinkronkan sesi pengguna aktif dari Supabase Auth SDK.
-  /// Aman tidak melakukan apa-apa bila aplikasi berjalan tanpa `--dart-define` Supabase.
+  /// Jika Supabase aktif namun `auth.currentUser == null`, bersihkan sesi lokal lama
+  /// agar aplikasi tidak berjalan dalam state semu (tampak login di UI tetapi gagal RLS).
   Future<void> _restoreSupabaseAuthSession() async {
     final client = SupabaseConfig.clientOrNull;
-    if (client == null || client.auth.currentSession == null) return;
+    if (client == null) return;
+
+    final currentSession = client.auth.currentSession;
+    final currentUser = client.auth.currentUser;
+    if (currentSession == null || currentUser == null) {
+      if (loggedInUser != null) {
+        debugPrint(
+          '[History] Sesi lokal lama dibersihkan karena Supabase auth.currentUser == null.',
+        );
+        _clearSessionState();
+        if (mounted) {
+          setState(() {
+            _resetSessionLocalState(targetPage: 'beranda');
+          });
+        }
+      }
+      return;
+    }
 
     final profile = await ApiService.getCurrentSupabaseUserProfile();
     if (!mounted || profile == null) return;
@@ -141,7 +169,7 @@ class _MainMobileShellState extends State<MainMobileShell>
     }
 
     setState(() {
-      loggedInUserId = id.isNotEmpty ? id : loggedInUserId;
+      loggedInUserId = id.isNotEmpty ? id : currentUser.id;
       loggedInUser = name.isNotEmpty ? name : loggedInUser;
       loggedInEmail = email.isNotEmpty ? email : loggedInEmail;
       loggedInProfilePhotoPath ??=
@@ -595,6 +623,17 @@ class _MainMobileShellState extends State<MainMobileShell>
   }
 
   void navigateTo(String page) {
+    final bool needsAuth =
+        page == 'kamera' || page == 'riwayat' || page == 'detail_riwayat';
+    final bool hasValidAuth = _hasValidActiveSession;
+
+    if (needsAuth && !hasValidAuth && loggedInUser != null) {
+      debugPrint(
+        '[History] Navigasi ke "$page" ditolak karena Supabase auth.currentUser == null; sesi lokal dibersihkan.',
+      );
+      _clearSessionState();
+    }
+
     setState(() {
       if (page == 'rekomendasi' &&
           currentPage != 'rekomendasi' &&
@@ -611,8 +650,11 @@ class _MainMobileShellState extends State<MainMobileShell>
         _pageBeforeRiwayat = currentPage;
       }
 
-      if (page == 'kamera' && loggedInUser == null) {
-        _redirectAfterLogin = page;
+      if (needsAuth && !hasValidAuth) {
+        if (loggedInUser != null) {
+          _resetSessionLocalState(targetPage: 'login');
+        }
+        _redirectAfterLogin = page == 'detail_riwayat' ? 'riwayat' : page;
         currentPage = 'login';
       } else {
         currentPage = page;

@@ -952,11 +952,20 @@ class ApiService {
   }) async {
     if (bytes.isEmpty) {
       _lastHistoryError = 'Data byte foto analisis kosong.';
+      debugPrint('[History] ERROR upload photo: $_lastHistoryError');
       return null;
     }
     final sbClient = SupabaseConfig.clientOrNull;
-    final currentUser = sbClient?.auth.currentUser;
-    if (sbClient == null || currentUser == null) return null;
+    if (sbClient == null) return null;
+
+    final currentUser = sbClient.auth.currentUser;
+    debugPrint('[History] currentUser: ${currentUser?.id ?? 'null'}');
+    if (currentUser == null) {
+      _lastHistoryError =
+          'Sesi login Supabase tidak ditemukan (auth.currentUser == null). Silakan masuk kembali.';
+      debugPrint('[History] ERROR upload photo: $_lastHistoryError');
+      return null;
+    }
 
     final detected = _detectImageMimeAndExt(bytes);
     final objectPath = buildAnalysisPhotoPath(
@@ -966,6 +975,10 @@ class ApiService {
     );
 
     try {
+      debugPrint(
+        '[History] uploading photo... bucket=analysis-images, path=$objectPath, '
+        'size=${bytes.length} bytes, contentType=${detected.contentType}',
+      );
       await sbClient.storage.from('analysis-images').uploadBinary(
             objectPath,
             bytes,
@@ -979,16 +992,21 @@ class ApiService {
         path: objectPath,
       );
       debugPrint(
-        '[ApiService.uploadAnalysisPhotoWithPath] Upload BERHASIL ke analysis-images/$objectPath',
+        '[History] photo uploaded: $objectPath (signedUrl=${signedUrl != null ? 'ok' : 'null'})',
       );
       return UploadedPhotoResult(
         storagePath: objectPath,
         signedUrl: signedUrl,
       );
-    } catch (e) {
+    } on StorageException catch (e) {
+      _lastHistoryError =
+          'Gagal mengunggah foto analisis ke Supabase Storage [${e.statusCode ?? '-'}]: ${e.message}';
+      debugPrint('[History] StorageException upload photo -> $_lastHistoryError');
+      return null;
+    } catch (e, st) {
       _lastHistoryError =
           'Gagal mengunggah foto analisis ke Supabase Storage: $e';
-      debugPrint('[ApiService.uploadAnalysisPhotoWithPath] $_lastHistoryError');
+      debugPrint('[History] Exception upload photo -> $_lastHistoryError\n$st');
       return null;
     }
   }
@@ -1170,8 +1188,16 @@ class ApiService {
 
     // A. Supabase Cloud (`analysis-images` + `public.analysis_history` + `public.analysis_recommendations`) — Utama
     final sbClient = SupabaseConfig.clientOrNull;
-    final currentUser = sbClient?.auth.currentUser;
-    if (sbClient != null && currentUser != null) {
+    if (sbClient != null) {
+      final currentUser = sbClient.auth.currentUser;
+      debugPrint('[History] currentUser: ${currentUser?.id ?? 'null'}');
+      if (currentUser == null) {
+        _lastHistoryError =
+            'Sesi login Supabase tidak ditemukan (auth.currentUser == null). Silakan masuk kembali sebelum menyimpan analisis.';
+        debugPrint('[History] ERROR saveHistory: $_lastHistoryError');
+        return false;
+      }
+
       final String authUserId = currentUser.id;
       final String effectiveUserEmail = cleanEmail.isNotEmpty
           ? cleanEmail
@@ -1197,7 +1223,7 @@ class ApiService {
             }
           } catch (e) {
             debugPrint(
-              '[ApiService.saveHistory] Gagal membaca file foto lokal: $e',
+              '[History] Gagal membaca file foto lokal ($localPhotoPath): $e',
             );
           }
         }
@@ -1211,7 +1237,7 @@ class ApiService {
           if (uploaded == null) {
             _lastHistoryError ??=
                 'Gagal mengunggah foto analisis ke Supabase Storage.';
-            debugPrint('[ApiService.saveHistory] $_lastHistoryError');
+            debugPrint('[History] ERROR saveHistory: $_lastHistoryError');
             return false;
           }
           resolvedStoragePath = uploaded.storagePath;
@@ -1220,7 +1246,7 @@ class ApiService {
           // Menolak path lokal (C:\... atau /data/...) masuk ke kolom photo_path
           _lastHistoryError =
               'Path foto tidak valid untuk Supabase Storage (harus diawali UUID pengguna).';
-          debugPrint('[ApiService.saveHistory] $_lastHistoryError');
+          debugPrint('[History] ERROR saveHistory: $_lastHistoryError');
           return false;
         }
       }
@@ -1233,7 +1259,7 @@ class ApiService {
                 .toList();
 
         if (resolvedRefs.isEmpty) {
-          final supCatalog = await fetchProducts();
+          final supCatalog = await _fetchSupabaseCatalogStrict(sbClient);
           final analysisSnapshot = AnalysisResultModel(
             analysisId: effectiveAnalysisId,
             skinTone: skinTone,
@@ -1250,6 +1276,13 @@ class ApiService {
           ).where((r) => isValidUuid(r.productId)).toList();
         }
 
+        if (resolvedRefs.isEmpty) {
+          _lastHistoryError =
+              'Gagal memuat referensi UUID katalog produk dari Supabase untuk rekomendasi analisis.';
+          debugPrint('[History] ERROR saveHistory: $_lastHistoryError');
+          return false;
+        }
+
         // 3. Upsert ke `public.analysis_history` menggunakan RGB 24-bit int agar aman di PostgreSQL int4
         final historyPayload = <String, dynamic>{
           'analysis_id': effectiveAnalysisId,
@@ -1263,12 +1296,17 @@ class ApiService {
               AnalysisResultModel.toDbRgbInt(effectiveUndertoneHex),
           'personal_color': personalColor,
           'summary': karakteristik,
-          'confidence': confidence.trim().isNotEmpty ? confidence.trim() : '85.0%',
+          'confidence':
+              confidence.trim().isNotEmpty ? confidence.trim() : '85.0%',
           'palette': effectivePalette,
           if (metrics != null) 'metrics': metrics,
           'source': source.trim().isNotEmpty ? source.trim() : 'ai_model',
         };
 
+        debugPrint(
+          '[History] inserting analysis_history... analysis_id=$effectiveAnalysisId, '
+          'user_id=$authUserId, photo_path=${resolvedStoragePath ?? 'null'}',
+        );
         final savedRow = await sbClient
             .from('analysis_history')
             .upsert(
@@ -1282,38 +1320,43 @@ class ApiService {
         if (historyUuid.isEmpty || !isValidUuid(historyUuid)) {
           _lastHistoryError =
               'Supabase mengembalikan history_id kosong atau tidak valid.';
-          debugPrint('[ApiService.saveHistory] $_lastHistoryError');
+          debugPrint('[History] ERROR saveHistory: $_lastHistoryError');
           return false;
         }
+        debugPrint('[History] history inserted: $historyUuid');
 
         // 4. Upsert referensi rekomendasi historis ke `public.analysis_recommendations`
-        if (resolvedRefs.isNotEmpty) {
-          final recRows = <Map<String, dynamic>>[];
-          final seenProductIds = <String>{};
-          for (final ref in resolvedRefs) {
-            final pid = ref.productId.trim();
-            if (!isValidUuid(pid) || !seenProductIds.add(pid)) continue;
-            final sid = ref.shadeId?.trim();
-            recRows.add({
-              'history_id': historyUuid,
-              'user_id': authUserId,
-              'product_id': pid,
-              if (sid != null && isValidUuid(sid)) 'shade_id': sid,
-              'shade_name':
-                  ref.shadeName.isNotEmpty ? ref.shadeName : 'Universal',
-              'shade_hex': AnalysisResultModel.toDbRgbInt(ref.shadeHex),
-              'ranking': ref.ranking < 1 ? 1 : ref.ranking,
-              'score': ref.score.clamp(0, 7),
-            });
-          }
-
-          if (recRows.isNotEmpty) {
-            await sbClient.from('analysis_recommendations').upsert(
-                  recRows,
-                  onConflict: 'history_id,product_id',
-                );
-          }
+        final recRows = <Map<String, dynamic>>[];
+        final seenProductIds = <String>{};
+        for (final ref in resolvedRefs) {
+          final pid = ref.productId.trim();
+          if (!isValidUuid(pid) || !seenProductIds.add(pid)) continue;
+          final sid = ref.shadeId?.trim();
+          recRows.add({
+            'history_id': historyUuid,
+            'user_id': authUserId,
+            'product_id': pid,
+            if (sid != null && isValidUuid(sid)) 'shade_id': sid,
+            'shade_name':
+                ref.shadeName.isNotEmpty ? ref.shadeName : 'Universal',
+            'shade_hex': AnalysisResultModel.toDbRgbInt(ref.shadeHex),
+            'ranking': ref.ranking < 1 ? 1 : ref.ranking,
+            'score': ref.score.clamp(0, 7),
+          });
         }
+
+        debugPrint(
+          '[History] inserting recommendations... count=${recRows.length}, history_id=$historyUuid',
+        );
+        if (recRows.isNotEmpty) {
+          await sbClient.from('analysis_recommendations').upsert(
+                recRows,
+                onConflict: 'history_id,product_id',
+              );
+        }
+        debugPrint(
+          '[History] recommendations inserted: ${recRows.length} rows (history_id=$historyUuid)',
+        );
 
         // 5. Hanya setelah Supabase berhasil penuh, perbarui cache lokal
         final syncedSession = AnalysisHistorySession(
@@ -1334,21 +1377,17 @@ class ApiService {
           recommendations: resolvedRefs,
         );
         AnalysisHistoryStore.upsertSession(syncedSession);
-        debugPrint(
-          '[ApiService.saveHistory] BERHASIL simpan ke Supabase: '
-          'historyId=$historyUuid, analysisId=$effectiveAnalysisId, recs=${resolvedRefs.length}',
-        );
         return true;
       } on PostgrestException catch (e) {
         _lastHistoryError =
             'Gagal menyimpan riwayat ke Supabase [${e.code ?? '-'}]: ${e.message}';
         debugPrint(
-          '[ApiService.saveHistory] PostgrestException -> $_lastHistoryError (details: ${e.details})',
+          '[History] PostgrestException saveHistory -> $_lastHistoryError (details: ${e.details})',
         );
         return false;
       } catch (e, st) {
         _lastHistoryError = 'Gagal menyimpan riwayat ke Supabase: $e';
-        debugPrint('[ApiService.saveHistory] Exception -> $e\n$st');
+        debugPrint('[History] Exception saveHistory -> $e\n$st');
         return false;
       }
     }
@@ -1424,8 +1463,17 @@ class ApiService {
 
     // A. Supabase Cloud (`analysis_history` + `analysis_recommendations`) — Source of Truth Utama
     final sbClient = SupabaseConfig.clientOrNull;
-    final currentUser = sbClient?.auth.currentUser;
-    if (sbClient != null && currentUser != null) {
+    if (sbClient != null) {
+      _lastHistoryError = null;
+      final currentUser = sbClient.auth.currentUser;
+      debugPrint('[History] currentUser (fetchHistorySessions): ${currentUser?.id ?? 'null'}');
+      if (currentUser == null) {
+        _lastHistoryError =
+            'Sesi login Supabase tidak ditemukan (auth.currentUser == null). Silakan masuk kembali.';
+        debugPrint('[History] WARN fetchHistorySessions: $_lastHistoryError');
+        return const <AnalysisHistorySession>[];
+      }
+
       final effectiveEmail = cleanEmail.isNotEmpty
           ? cleanEmail
           : (currentUser.email ?? '').trim().toLowerCase();
@@ -1484,15 +1532,18 @@ class ApiService {
                 : mappedSession,
           );
         }
+        debugPrint(
+          '[History] fetched ${remoteSessions.length} sessions from Supabase for user=${currentUser.id}',
+        );
         return remoteSessions;
       } on PostgrestException catch (e) {
         _lastHistoryError =
             'Gagal memuat riwayat dari Supabase [${e.code ?? '-'}]: ${e.message}';
-        debugPrint('[ApiService.fetchHistorySessions] $_lastHistoryError');
+        debugPrint('[History] PostgrestException fetchHistorySessions -> $_lastHistoryError');
         return const <AnalysisHistorySession>[];
       } catch (e, st) {
         _lastHistoryError = 'Gagal memuat riwayat dari Supabase: $e';
-        debugPrint('[ApiService.fetchHistorySessions] Exception -> $e\n$st');
+        debugPrint('[History] Exception fetchHistorySessions -> $e\n$st');
         return const <AnalysisHistorySession>[];
       }
     }
@@ -1543,6 +1594,93 @@ class ApiService {
     return sessions.map((s) => s.toJson()).toList();
   }
 
+  /// 5b-2. Ambil Detail Satu Sesi Riwayat langsung dari Supabase (`analysis_history` + `analysis_recommendations` + Signed URL baru).
+  static Future<AnalysisHistorySession?> fetchHistoryDetail({
+    required String analysisId,
+    String? email,
+    String? localPhotoPath,
+  }) async {
+    final cleanId = analysisId.trim();
+    if (cleanId.isEmpty) return null;
+    final cleanEmail = (email ?? '').trim().toLowerCase();
+
+    final sbClient = SupabaseConfig.clientOrNull;
+    if (sbClient != null) {
+      final currentUser = sbClient.auth.currentUser;
+      debugPrint(
+        '[History] currentUser (fetchHistoryDetail): ${currentUser?.id ?? 'null'}',
+      );
+      if (currentUser == null) {
+        _lastHistoryError =
+            'Sesi login Supabase tidak ditemukan (auth.currentUser == null).';
+        debugPrint('[History] WARN fetchHistoryDetail: $_lastHistoryError');
+        return null;
+      }
+
+      final effectiveEmail = cleanEmail.isNotEmpty
+          ? cleanEmail
+          : (currentUser.email ?? '').trim().toLowerCase();
+
+      try {
+        final row = await sbClient
+            .from('analysis_history')
+            .select(
+              'id, analysis_id, user_id, photo_path, skin_tone, skin_tone_hex, '
+              'undertone, undertone_hex, personal_color, summary, palette, created_at, '
+              'analysis_recommendations(product_id, shade_id, shade_name, shade_hex, ranking, score)',
+            )
+            .eq('user_id', currentUser.id)
+            .eq('analysis_id', cleanId)
+            .maybeSingle();
+
+        if (row == null) return null;
+        final map = Map<String, dynamic>.from(row);
+        final photoPath = (map['photo_path'] as String?)?.trim();
+        String? signedUrl;
+        if (photoPath != null && photoPath.isNotEmpty) {
+          signedUrl = await createSignedPhotoUrl(
+            bucket: 'analysis-images',
+            path: photoPath,
+          );
+        }
+        final mapped = mapSupabaseHistoryRow(
+          map,
+          userEmail: effectiveEmail,
+          signedPhotoUrl: signedUrl,
+        );
+        return localPhotoPath != null && localPhotoPath.isNotEmpty
+            ? AnalysisHistorySession(
+                analysisId: mapped.analysisId,
+                userEmail: mapped.userEmail,
+                userId: mapped.userId,
+                photoUrl: mapped.photoUrl,
+                photoPath: mapped.photoPath,
+                localPhotoPath: localPhotoPath,
+                skinTone: mapped.skinTone,
+                skinToneHex: mapped.skinToneHex,
+                undertone: mapped.undertone,
+                undertoneHex: mapped.undertoneHex,
+                personalColor: mapped.personalColor,
+                summary: mapped.summary,
+                palette: mapped.palette,
+                createdAt: mapped.createdAt,
+                recommendations: mapped.recommendations,
+              )
+            : mapped;
+      } catch (e, st) {
+        debugPrint('[History] Exception fetchHistoryDetail -> $e\n$st');
+        return null;
+      }
+    }
+
+    if (cleanEmail.isNotEmpty) {
+      for (final s in AnalysisHistoryStore.getSessionsForUser(cleanEmail)) {
+        if (s.analysisId == cleanId) return s;
+      }
+    }
+    return null;
+  }
+
   /// 5c. Fase 5 & 7: Hapus Satu Sesi Riwayat Analisis + Rekomendasi + Foto Storage Privat (`analysis-images`)
   static Future<bool> deleteHistory({
     required String analysisId,
@@ -1556,8 +1694,16 @@ class ApiService {
 
     // 1. Supabase Cloud (`analysis_recommendations` + `analysis_history` + `analysis-images`) — Utama
     final sbClient = SupabaseConfig.clientOrNull;
-    final currentUser = sbClient?.auth.currentUser;
-    if (sbClient != null && currentUser != null) {
+    if (sbClient != null) {
+      final currentUser = sbClient.auth.currentUser;
+      debugPrint('[History] currentUser (deleteHistory): ${currentUser?.id ?? 'null'}');
+      if (currentUser == null) {
+        _lastHistoryError =
+            'Sesi login Supabase tidak ditemukan (auth.currentUser == null). Silakan masuk kembali.';
+        debugPrint('[History] ERROR deleteHistory: $_lastHistoryError');
+        return false;
+      }
+
       final String authUserId = currentUser.id;
       final String effectiveEmail = cleanEmail.isNotEmpty
           ? cleanEmail
@@ -1578,7 +1724,7 @@ class ApiService {
           }
           _lastHistoryError =
               'Sesi riwayat tidak ditemukan di Supabase untuk pengguna aktif.';
-          debugPrint('[ApiService.deleteHistory] $_lastHistoryError');
+          debugPrint('[History] WARN deleteHistory: $_lastHistoryError');
           return false;
         }
 
@@ -1587,6 +1733,7 @@ class ApiService {
 
         // Hapus rekomendasi terkait terlebih dahulu (selain ON DELETE CASCADE) agar bebas orphan
         if (historyUuid.isNotEmpty && isValidUuid(historyUuid)) {
+          debugPrint('[History] deleting analysis_recommendations for history_id=$historyUuid...');
           await sbClient
               .from('analysis_recommendations')
               .delete()
@@ -1595,6 +1742,7 @@ class ApiService {
         }
 
         // Hapus baris induk analysis_history milik user aktif
+        debugPrint('[History] deleting analysis_history id=$historyUuid (analysis_id=$cleanId)...');
         await sbClient
             .from('analysis_history')
             .delete()
@@ -1604,10 +1752,12 @@ class ApiService {
         // Hapus file foto hanya jika berada di dalam folder {auth.uid()}/ milik user aktif
         if (isValidUserStoragePath(photoPath, authUserId)) {
           try {
+            debugPrint('[History] deleting storage photo: analysis-images/$photoPath...');
             await sbClient.storage.from('analysis-images').remove([photoPath!]);
+            debugPrint('[History] storage photo deleted: analysis-images/$photoPath');
           } catch (storageErr) {
             debugPrint(
-              '[ApiService.deleteHistory] Peringatan gagal hapus objek Storage ($photoPath): $storageErr',
+              '[History] Peringatan gagal hapus objek Storage ($photoPath): $storageErr',
             );
           }
         }
@@ -1616,17 +1766,17 @@ class ApiService {
           AnalysisHistoryStore.deleteSession(effectiveEmail, cleanId);
         }
         debugPrint(
-          '[ApiService.deleteHistory] BERHASIL hapus dari Supabase: historyId=$historyUuid, analysisId=$cleanId',
+          '[History] history deleted: historyId=$historyUuid, analysisId=$cleanId',
         );
         return true;
       } on PostgrestException catch (e) {
         _lastHistoryError =
             'Gagal menghapus riwayat di Supabase [${e.code ?? '-'}]: ${e.message}';
-        debugPrint('[ApiService.deleteHistory] $_lastHistoryError');
+        debugPrint('[History] PostgrestException deleteHistory -> $_lastHistoryError');
         return false;
       } catch (e, st) {
         _lastHistoryError = 'Gagal menghapus riwayat di Supabase: $e';
-        debugPrint('[ApiService.deleteHistory] Exception -> $e\n$st');
+        debugPrint('[History] Exception deleteHistory -> $e\n$st');
         return false;
       }
     }
@@ -1774,6 +1924,27 @@ class ApiService {
     };
   }
 
+  /// Mengambil katalog produk aktif langsung dari Supabase tanpa menelan exception,
+  /// digunakan oleh `saveHistory` untuk menjamin `product_id` & `shade_id` berupa UUID asli.
+  static Future<List<Map<String, dynamic>>> _fetchSupabaseCatalogStrict(
+    SupabaseClient sbClient,
+  ) async {
+    final rows = await sbClient
+        .from('products')
+        .select(
+          'id, legacy_id, name, brand, category, product_type, description, '
+          'price, shopee_url, tokopedia_url, image_url, '
+          'shades(id, name, color_hex, skin_tone, undertone, personal_color, sort_order)',
+        )
+        .eq('is_active', true)
+        .order('legacy_id', ascending: true);
+
+    return (rows as List)
+        .whereType<Map>()
+        .map((item) => mapSupabaseProductRow(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
   /// 7. Fase 4: Ambil Katalog Produk (`public.products` + `public.shades` -> Local Dart Backend -> `kCatalogProducts`)
   static Future<List<Map<String, dynamic>>> fetchProducts({
     String? category,
@@ -1821,7 +1992,9 @@ class ApiService {
         if (mapped.isNotEmpty) {
           return mapped;
         }
-      } catch (_) {}
+      } catch (e, st) {
+        debugPrint('[Catalog] Gagal memuat products dari Supabase: $e\n$st');
+      }
     }
 
     // B. Fallback transisi ke Local Dart Backend (db.json)

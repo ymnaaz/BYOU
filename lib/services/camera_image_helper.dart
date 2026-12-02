@@ -70,7 +70,16 @@ class CameraImageHelper {
       outImage.dispose();
 
       if (pngData == null) return rawBytes;
-      return pngData.buffer.asUint8List();
+      final Uint8List encoded = pngData.buffer.asUint8List();
+      // Pastikan ukuran hasil normalisasi selalu di bawah batas 5 MB bucket `analysis-images`
+      if (encoded.lengthInBytes > 4500000 && maxDimension > 720) {
+        return await normalizeCapturedPhotoBytes(
+          rawBytes,
+          flipHorizontal: flipHorizontal,
+          maxDimension: 720,
+        );
+      }
+      return encoded;
     } catch (_) {
       return rawBytes;
     }

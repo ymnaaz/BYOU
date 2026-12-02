@@ -334,16 +334,21 @@ class BerandaPage extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'HASIL ANALISIS TERAKHIR',
-                          style: TextStyle(
-                            fontSize: 10,
-                            letterSpacing: 1.0,
-                            fontWeight: FontWeight.w700,
-                            color: CocokinColors.primaryMauve,
+                        const Flexible(
+                          child: Text(
+                            'HASIL ANALISIS TERAKHIR',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              letterSpacing: 0.8,
+                              fontWeight: FontWeight.w700,
+                              color: CocokinColors.primaryMauve,
+                            ),
                           ),
                         ),
-                        if (res.createdAt != null && res.createdAt!.isNotEmpty)
+                        if (res.createdAt != null &&
+                            res.createdAt!.isNotEmpty) ...[
+                          const SizedBox(width: 6),
                           Text(
                             res.createdAt!,
                             style: const TextStyle(
@@ -351,6 +356,7 @@ class BerandaPage extends StatelessWidget {
                               color: CocokinColors.textMuted,
                             ),
                           ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 4),

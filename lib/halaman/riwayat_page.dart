@@ -5,6 +5,7 @@ import '../main.dart';
 import '../models/product_model.dart';
 import '../services/api_service.dart';
 import '../services/premium_access_helper.dart';
+import '../services/supabase_config.dart';
 
 class RiwayatPage extends StatefulWidget {
   final String userEmail;
@@ -40,6 +41,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
   List<AnalysisHistorySession> _historyList = [];
   bool _isLoading = true;
   String? _deletingId;
+  String? _loadErrorMsg;
 
   @override
   void initState() {
@@ -53,13 +55,23 @@ class _RiwayatPageState extends State<RiwayatPage> {
   }
 
   Future<void> _loadHistory() async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _loadErrorMsg = null;
+      });
+    }
     final data = await ApiService.fetchHistorySessions(
       userId: widget.userId,
       email: widget.userEmail,
     );
+    final err = SupabaseConfig.clientOrNull != null
+        ? ApiService.lastHistoryError
+        : null;
     if (mounted) {
       setState(() {
         _historyList = data;
+        _loadErrorMsg = err;
         _isLoading = false;
       });
     }
@@ -136,13 +148,13 @@ class _RiwayatPageState extends State<RiwayatPage> {
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Color(0xFF9E3A3A),
+        SnackBar(
+          backgroundColor: const Color(0xFF9E3A3A),
           content: Text(
-            'Gagal menghapus riwayat analisis.',
-            style: TextStyle(fontSize: 12),
+            ApiService.lastHistoryError ?? 'Gagal menghapus riwayat analisis.',
+            style: const TextStyle(fontSize: 12),
           ),
-          duration: Duration(seconds: 2),
+          duration: const Duration(seconds: 3),
         ),
       );
     }
@@ -289,6 +301,42 @@ class _RiwayatPageState extends State<RiwayatPage> {
               child: CircularProgressIndicator(
                 color: CocokinColors.primaryMauve,
               ),
+            ),
+          )
+        else if (_loadErrorMsg != null && _loadErrorMsg!.isNotEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFBEAEA),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2B3B3)),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  _loadErrorMsg!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: Color(0xFF9E3A3A),
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _loadHistory,
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: const Text(
+                    'Muat Ulang Riwayat',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF9E3A3A),
+                    side: const BorderSide(color: Color(0xFFE2B3B3)),
+                  ),
+                ),
+              ],
             ),
           )
         else if (_historyList.isEmpty)

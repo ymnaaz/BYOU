@@ -6,6 +6,7 @@ import '../main.dart';
 import '../models/product_model.dart';
 import '../services/analysis_history_store.dart';
 import '../services/api_service.dart';
+import '../services/supabase_config.dart';
 import 'kamera_page.dart';
 import 'rekomendasi_page.dart';
 
@@ -99,6 +100,15 @@ class _LoadingPageState extends State<LoadingPage> {
     String? remotePhotoUrl;
     String? remotePhotoPath;
     bool uploadFailedOnSupabase = false;
+    final sbClient = SupabaseConfig.clientOrNull;
+    final bool isSupabaseConfigured = sbClient != null;
+
+    if (widget.analyzerOverride == null && isSupabaseConfigured) {
+      debugPrint(
+        '[History] LoadingPage analysisId=$analysisId, '
+        'currentUser=${sbClient.auth.currentUser?.id ?? 'null'}',
+      );
+    }
 
     if (photoBytes != null && photoBytes.isNotEmpty) {
       final userKey = widget.userId ?? widget.userEmail;
@@ -107,20 +117,28 @@ class _LoadingPageState extends State<LoadingPage> {
         analysisId: analysisId,
         bytes: photoBytes,
       );
-      if (widget.analyzerOverride == null &&
-          ApiService.isSupabaseAuthenticated) {
-        final uploaded = await ApiService.uploadAnalysisPhotoWithPath(
-          userKey: userKey,
-          analysisId: analysisId,
-          bytes: photoBytes,
-        );
-        if (uploaded != null) {
-          remotePhotoPath = uploaded.storagePath;
-          remotePhotoUrl = uploaded.signedUrl;
-        } else {
+      if (widget.analyzerOverride == null && isSupabaseConfigured) {
+        if (!ApiService.isSupabaseAuthenticated) {
           uploadFailedOnSupabase = true;
+        } else {
+          final uploaded = await ApiService.uploadAnalysisPhotoWithPath(
+            userKey: userKey,
+            analysisId: analysisId,
+            bytes: photoBytes,
+          );
+          if (uploaded != null) {
+            remotePhotoPath = uploaded.storagePath;
+            remotePhotoUrl = uploaded.signedUrl;
+          } else {
+            uploadFailedOnSupabase = true;
+          }
         }
       }
+    } else if (widget.analyzerOverride == null && isSupabaseConfigured) {
+      uploadFailedOnSupabase = true;
+      debugPrint(
+        '[History] ERROR LoadingPage: photoBytes kosong pada mode Supabase untuk analysisId=$analysisId',
+      );
     }
 
     // Ambil katalog produk untuk menyimpan referensi rekomendasi sesi ini
@@ -172,10 +190,13 @@ class _LoadingPageState extends State<LoadingPage> {
       );
       savedOk = true;
     } else if (uploadFailedOnSupabase) {
-      // Jangan menyimpan history ke Supabase seolah foto sudah tersimpan bila upload foto gagal
+      // Jangan menyimpan history ke Supabase seolah foto sudah tersimpan bila upload foto gagal / sesi tidak aktif
       savedOk = false;
       saveError = ApiService.lastHistoryError ??
-          'Gagal mengunggah foto analisis ke Supabase Storage.';
+          (!ApiService.isSupabaseAuthenticated
+              ? 'Sesi login Supabase tidak aktif (auth.currentUser == null). Silakan masuk kembali.'
+              : 'Gagal mengunggah foto analisis ke Supabase Storage.');
+      debugPrint('[History] ERROR LoadingPage abort saveHistory: $saveError');
     } else {
       savedOk = await ApiService.saveHistory(
         analysisId: analysisId,

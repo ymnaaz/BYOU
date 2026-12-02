@@ -6,6 +6,7 @@ import '../models/product_model.dart';
 import '../services/analysis_history_store.dart';
 import '../services/api_service.dart';
 import '../services/premium_access_helper.dart';
+import '../services/supabase_config.dart';
 
 class HasilPage extends StatefulWidget {
   final AnalysisResultModel analysisResult;
@@ -41,7 +42,8 @@ class _HasilPageState extends State<HasilPage> {
     super.initState();
     final res = widget.analysisResult;
     final aid = res.analysisId;
-    if (ApiService.isSupabaseAuthenticated) {
+    final bool isSupabaseMode = SupabaseConfig.clientOrNull != null;
+    if (isSupabaseMode) {
       _isSaved = res.isSavedToHistory;
     } else if (aid != null && aid.isNotEmpty) {
       _isSaved = AnalysisHistoryStore.hasSession(widget.userEmail, aid);
@@ -68,9 +70,11 @@ class _HasilPageState extends State<HasilPage> {
   Future<void> _handleSaveResult() async {
     if (_isSaving) return;
     final res = widget.analysisResult;
+    final bool isSupabaseMode = SupabaseConfig.clientOrNull != null;
     final bool alreadySaved = _isSaved &&
-        (ApiService.isSupabaseAuthenticated ||
-            (res.analysisId != null &&
+        (isSupabaseMode
+            ? ApiService.isSupabaseAuthenticated
+            : (res.analysisId != null &&
                 AnalysisHistoryStore.hasSession(
                   widget.userEmail,
                   res.analysisId!,

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/product_model.dart';
 import '../halaman/rekomendasi_page.dart';
 import 'analysis_history_store.dart';
+import 'midtrans_payment_config.dart';
 import 'supabase_config.dart';
 
 /// Hasil upload foto ke bucket privat Supabase Storage.
@@ -806,7 +807,7 @@ class ApiService {
   }
 
   /// 2e. Fase 3 & 8: Sinkronisasi Status Membership dari `public.profiles` (Supabase Cloud)
-  /// Mengembalikan `true` (Premium), `false` (Free), atau `null` jika tidak dapat dijangkau.
+  /// Mengembalikan `true` (Premium aktif), `false` (Free/expired), atau `null` jika tidak dapat dijangkau.
   static Future<bool?> fetchMembershipStatus(String email) async {
     final cleanEmail = email.trim().toLowerCase();
     if (cleanEmail.isEmpty) return null;
@@ -816,13 +817,33 @@ class ApiService {
       try {
         final row = await sbClient
             .from('profiles')
-            .select('is_premium')
+            .select('is_premium, premium_expires_at')
             .eq('id', sbClient.auth.currentUser!.id)
             .maybeSingle();
         if (row != null) {
-          return row['is_premium'] == true;
+          if (row['is_premium'] != true) return false;
+          final rawExpiry = (row['premium_expires_at'] as String?)?.trim();
+          if (rawExpiry != null && rawExpiry.isNotEmpty) {
+            final expiry = DateTime.tryParse(rawExpiry);
+            if (expiry != null && DateTime.now().isAfter(expiry)) {
+              return false;
+            }
+          }
+          return true;
         }
-      } catch (_) {}
+      } catch (_) {
+        // Fallback kompatibel bila migrasi 005 (`premium_expires_at`) belum dijalankan
+        try {
+          final row = await sbClient
+              .from('profiles')
+              .select('is_premium')
+              .eq('id', sbClient.auth.currentUser!.id)
+              .maybeSingle();
+          if (row != null) {
+            return row['is_premium'] == true;
+          }
+        } catch (_) {}
+      }
     }
     return null;
   }
@@ -1804,7 +1825,151 @@ class ApiService {
     return deletedLocally || deletedRemote;
   }
 
-  /// 6. Fase 8: Aktivasi Premium Tervalidasi Server via Edge Function `activate-premium`
+  /// 6A. Midtrans Sandbox: Buat Tagihan Pembayaran Premium melalui Edge Function `create-payment`
+  /// Mendukung paket `bulanan` (Rp19.000) / `lifetime` (Rp49.000) dan 6 metode pembayaran Midtrans.
+  static Future<Map<String, dynamic>> createMidtransSandboxPayment({
+    required String planCode,
+    required String paymentMethod,
+  }) async {
+    final cleanPlan = planCode.trim().toLowerCase();
+    final cleanMethod = paymentMethod.trim().toLowerCase();
+
+    if (!MidtransPaymentCatalog.isSupportedPlanCode(cleanPlan)) {
+      return {
+        'success': false,
+        'message': 'Paket langganan tidak valid.',
+      };
+    }
+    if (!MidtransPaymentCatalog.isSupportedMethodCode(cleanMethod)) {
+      return {
+        'success': false,
+        'message': 'Metode pembayaran tidak didukung.',
+      };
+    }
+
+    final sbClient = SupabaseConfig.clientOrNull;
+    if (sbClient == null || sbClient.auth.currentSession == null) {
+      return {
+        'success': false,
+        'message':
+            'Sesi login Supabase tidak aktif. Masuk kembali dengan akun Supabase untuk membuat tagihan Midtrans Sandbox.',
+      };
+    }
+
+    try {
+      final fnRes = await sbClient.functions.invoke(
+        'create-payment',
+        body: {
+          'plan_code': cleanPlan,
+          'payment_method': cleanMethod,
+        },
+      );
+      final dynamic data = fnRes.data;
+      final Map<String, dynamic> decoded = data is Map
+          ? Map<String, dynamic>.from(data)
+          : (data is String && data.trim().isNotEmpty
+              ? Map<String, dynamic>.from(jsonDecode(data) as Map)
+              : <String, dynamic>{});
+
+      if (fnRes.status == 200 && decoded['success'] == true) {
+        return {
+          'success': true,
+          'mode': decoded['mode'] ?? 'sandbox',
+          'orderId': decoded['order_id']?.toString() ?? '',
+          'planCode': decoded['plan_code']?.toString() ?? cleanPlan,
+          'planName': decoded['plan_name']?.toString() ?? '',
+          'paymentMethod': decoded['payment_method']?.toString() ?? cleanMethod,
+          'paymentMethodLabel': decoded['payment_method_label']?.toString() ??
+              MidtransPaymentCatalog.findMethod(cleanMethod).label,
+          'amount': (decoded['amount'] as num?)?.toInt() ??
+              MidtransPaymentCatalog.findPlan(cleanPlan).amount,
+          'snapToken': decoded['snap_token']?.toString() ?? '',
+          'redirectUrl': decoded['redirect_url']?.toString() ?? '',
+        };
+      }
+
+      return {
+        'success': false,
+        'message': decoded['message']?.toString() ??
+            'Gagal membuat tagihan Midtrans Sandbox (HTTP ${fnRes.status}).',
+      };
+    } catch (e) {
+      debugPrint('[ApiService.createMidtransSandboxPayment] Error: $e');
+      return {
+        'success': false,
+        'message':
+            'Gagal menghubungi server pembayaran Midtrans. Pastikan Edge Function create-payment sudah di-deploy.',
+      };
+    }
+  }
+
+  /// 6B. Midtrans Sandbox: Cek Status Tagihan Pembayaran via Edge Function `check-payment`
+  static Future<Map<String, dynamic>> checkMidtransPaymentStatus({
+    required String orderId,
+  }) async {
+    final cleanOrderId = orderId.trim();
+    if (cleanOrderId.isEmpty) {
+      return {
+        'success': false,
+        'status': 'pending',
+        'isPremium': false,
+        'message': 'Order ID tidak valid.',
+      };
+    }
+
+    final sbClient = SupabaseConfig.clientOrNull;
+    if (sbClient == null || sbClient.auth.currentSession == null) {
+      return {
+        'success': false,
+        'status': 'pending',
+        'isPremium': false,
+        'message': 'Sesi login Supabase tidak aktif.',
+      };
+    }
+
+    try {
+      final fnRes = await sbClient.functions.invoke(
+        'check-payment',
+        body: {'order_id': cleanOrderId},
+      );
+      final dynamic data = fnRes.data;
+      final Map<String, dynamic> decoded = data is Map
+          ? Map<String, dynamic>.from(data)
+          : (data is String && data.trim().isNotEmpty
+              ? Map<String, dynamic>.from(jsonDecode(data) as Map)
+              : <String, dynamic>{});
+
+      if (fnRes.status == 200 && decoded['success'] == true) {
+        return {
+          'success': true,
+          'orderId': decoded['order_id']?.toString() ?? cleanOrderId,
+          'status': decoded['status']?.toString() ?? 'pending',
+          'isPremium': decoded['is_premium'] == true,
+          'premiumExpiresAt': decoded['premium_expires_at']?.toString(),
+          'paymentMethod': decoded['payment_method']?.toString(),
+        };
+      }
+
+      return {
+        'success': false,
+        'status': 'pending',
+        'isPremium': false,
+        'message': decoded['message']?.toString() ??
+            'Gagal mengecek status pembayaran (HTTP ${fnRes.status}).',
+      };
+    } catch (e) {
+      debugPrint('[ApiService.checkMidtransPaymentStatus] Error: $e');
+      return {
+        'success': false,
+        'status': 'pending',
+        'isPremium': false,
+        'message':
+            'Gagal mengecek status ke Midtrans. Periksa koneksi internet dan coba lagi.',
+      };
+    }
+  }
+
+  /// 6C. Fase 8: Aktivasi Premium Tervalidasi Server via Edge Function `activate-premium`
   /// (Client tidak pernah boleh mengubah `profiles.is_premium` secara langsung).
   static Future<bool> unlockPremium(dynamic userIdentifier) async {
     final email = userIdentifier is String ? userIdentifier : 'yumna@gmail.com';

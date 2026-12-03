@@ -587,6 +587,24 @@ class _MainMobileShellState extends State<MainMobileShell>
     _saveSessionState();
   }
 
+  void _handleMidtransPaymentVerified() {
+    AccountTierStorage.saveAccountType(_currentUserEmail, AccountType.premium);
+    setState(() {
+      accountType = AccountType.premium;
+      currentPage = _pageBeforePremium;
+    });
+    _saveSessionState();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        backgroundColor: CocokinColors.textDark,
+        content: Text(
+          'Pembayaran Midtrans Sandbox terverifikasi! BYOU Premium kini aktif.',
+          style: TextStyle(fontSize: 12),
+        ),
+      ),
+    );
+  }
+
   Future<void> _performUpgradePremium() async {
     final bool isSupabaseActive = SupabaseConfig.clientOrNull != null;
     final bool upgraded = await ApiService.unlockPremium(_currentUserEmail);
@@ -1081,6 +1099,7 @@ class _MainMobileShellState extends State<MainMobileShell>
         return PremiumPage(
           accountType: accountType,
           onUpgradePremium: _performUpgradePremium,
+          onPaymentVerified: _handleMidtransPaymentVerified,
           onBack: handleBack,
         );
       case 'profil':

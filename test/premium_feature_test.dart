@@ -209,6 +209,7 @@ void main() {
       expect(find.text('Lihat semua rekomendasi produk'), findsOneWidget);
       expect(find.text('Upgrade Premium'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Upgrade Premium'));
       await tester.tap(find.text('Upgrade Premium'));
       await tester.pumpAndSettle();
 

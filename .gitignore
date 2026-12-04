@@ -13,3 +13,5 @@ build/
 # Environment files (jangan commit kredensial)
 .env
 .env.json
+# Supabase CLI temp files
+supabase/.temp/

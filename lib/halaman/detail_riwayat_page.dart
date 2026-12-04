@@ -1,10 +1,11 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../main.dart';
 import '../models/product_model.dart';
 import '../services/api_service.dart';
 import '../services/premium_access_helper.dart';
+import '../services/product_matching_helper.dart';
 import '../services/supabase_config.dart';
 import 'rekomendasi_page.dart';
 
@@ -105,10 +106,32 @@ class _DetailRiwayatPageState extends State<DetailRiwayatPage> {
       final base = byId[ref.productId];
       if (base != null) {
         final copy = Map<String, dynamic>.from(base);
-        copy['shade'] = ref.shadeName.isNotEmpty ? ref.shadeName : copy['shade'];
+        final resolvedShadeName =
+            ref.shadeName.isNotEmpty ? ref.shadeName : (copy['shade'] ?? '');
+        copy['shade'] = resolvedShadeName;
         copy['shadeHex'] = ref.shadeHex;
         copy['historicalScore'] = ref.score;
         copy['historicalRanking'] = ref.ranking;
+
+        final shades = (copy['allShades'] as List? ?? const [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        final matchedShade = shades.firstWhere(
+          (s) =>
+              (s['name'] ?? '').toString().trim().toLowerCase() ==
+              resolvedShadeName.toString().trim().toLowerCase(),
+          orElse: () => <String, dynamic>{},
+        );
+        final matchedImg =
+            (matchedShade['imageUrl'] ?? matchedShade['shade_image_url'] ?? '')
+                .toString()
+                .trim();
+        if (ProductMatchingHelper.isValidHttpImageUrl(matchedImg)) {
+          copy['shadeImageUrl'] = matchedImg;
+        } else {
+          copy.remove('shadeImageUrl');
+        }
         resolved.add(copy);
       }
     }

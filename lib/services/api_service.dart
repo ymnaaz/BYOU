@@ -23,12 +23,10 @@ class UploadedPhotoResult {
 /// Service penghubung aplikasi Flutter dengan:
 /// 1. Supabase Cloud SDK (Auth, PostgreSQL, Storage Privat, Edge Functions) via `--dart-define`
 /// 2. Python AI Service (`http://<serverHost>:8000/predict`) untuk deteksi Skin Tone & Undertone
-/// 3. Local Dart Backend (`http://<serverHost>:5000/api`) sebagai fallback transisi hingga Fase 10
 class ApiService {
-  /// Host server laptop/PC. Default: `localhost` (atau gunakan IP Wi-Fi laptop seperti `192.168.1.x` saat jalan di HP fisik via Wi-Fi).
+  /// Host server AI lokal (opsional). Default: `localhost` (atau IP Wi-Fi laptop seperti `192.168.1.x`).
   static String serverHost = 'localhost';
 
-  static String get localBackendUrl => 'http://$serverHost:5000/api';
   static String get localAiUrl => 'http://$serverHost:8000/predict';
 
   static void setServerHost(String host) {
@@ -258,29 +256,14 @@ class ApiService {
       }
     }
 
-    // B. Fallback transisi ke Local Dart Backend (hanya saat Supabase belum dikonfigurasi)
-    try {
-      final httpClient = HttpClient();
-      httpClient.connectionTimeout = const Duration(seconds: 2);
-      final req = await httpClient.postUrl(Uri.parse('$localBackendUrl/login'));
-      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-      req.add(utf8.encode(jsonEncode({'email': cleanEmail, 'password': password})));
-      final res = await req.close();
-      final body = await res.transform(utf8.decoder).join();
-      final decoded = jsonDecode(body) as Map<String, dynamic>;
-      if (res.statusCode == 200 || res.statusCode == 401) {
-        return decoded;
-      }
-    } catch (_) {}
-
     return {
       'success': false,
       'message':
-          'Gagal terhubung ke server. Periksa koneksi atau konfigurasi Supabase.',
+          'Konfigurasi Supabase belum aktif. Jalankan aplikasi dengan --dart-define-from-file=.env.json.',
     };
   }
 
-  /// 2. Pendaftaran Akun Baru (Supabase Auth langsung; tanpa silent fallback ke localhost)
+  /// 2. Pendaftaran Akun Baru (Supabase Auth langsung)
   static Future<Map<String, dynamic>> registerUser({
     required String name,
     required String email,
@@ -449,26 +432,10 @@ class ApiService {
       }
     }
 
-    // B. Fallback transisi ke Local Dart Backend (hanya saat Supabase belum dikonfigurasi)
-    try {
-      final httpClient = HttpClient();
-      httpClient.connectionTimeout = const Duration(seconds: 2);
-      final req = await httpClient.postUrl(
-        Uri.parse('$localBackendUrl/forgot-password'),
-      );
-      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-      req.add(utf8.encode(jsonEncode({'email': cleanEmail})));
-      final res = await req.close();
-      final body = await res.transform(utf8.decoder).join();
-      if (res.statusCode == 200 || res.statusCode == 400) {
-        return jsonDecode(body) as Map<String, dynamic>;
-      }
-    } catch (_) {}
-
     return {
       'success': false,
       'message':
-          'Gagal mengirim permintaan reset password. Periksa koneksi internet dan coba lagi.',
+          'Konfigurasi Supabase belum aktif. Periksa koneksi internet dan coba lagi.',
     };
   }
 
@@ -549,37 +516,10 @@ class ApiService {
       }
     }
 
-    // B. Fallback transisi ke Local Dart Backend (hanya saat Supabase belum dikonfigurasi)
-    try {
-      final httpClient = HttpClient();
-      httpClient.connectionTimeout = const Duration(seconds: 2);
-      final req = await httpClient.postUrl(
-        Uri.parse('$localBackendUrl/change-password'),
-      );
-      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-      req.add(
-        utf8.encode(
-          jsonEncode({
-            'email': cleanEmail,
-            'oldPassword': oldPassword,
-            'newPassword': newPassword,
-          }),
-        ),
-      );
-      final res = await req.close();
-      final body = await res.transform(utf8.decoder).join();
-      if (res.statusCode == 200 ||
-          res.statusCode == 400 ||
-          res.statusCode == 401 ||
-          res.statusCode == 404) {
-        return jsonDecode(body) as Map<String, dynamic>;
-      }
-    } catch (_) {}
-
     return {
       'success': false,
       'message':
-          'Gagal memperbarui password. Periksa koneksi internet dan coba lagi.',
+          'Konfigurasi Supabase belum aktif. Periksa koneksi internet dan coba lagi.',
     };
   }
 
@@ -645,35 +585,15 @@ class ApiService {
       }
     }
 
-    // B. Fallback transisi ke Local Dart Backend (hanya saat Supabase belum dikonfigurasi)
-    try {
-      final httpClient = HttpClient();
-      httpClient.connectionTimeout = const Duration(seconds: 2);
-      final req = await httpClient.deleteUrl(
-        Uri.parse(
-          '$localBackendUrl/account?email=${Uri.encodeComponent(cleanEmail)}',
-        ),
-      );
-      final res = await req.close();
-      if (res.statusCode == 200) {
-        return {
-          'success': true,
-          'deletedOnServer': true,
-          'message': 'Akun kamu telah dihapus secara permanen.',
-        };
-      }
-    } catch (_) {}
-
     return {
       'success': false,
       'deletedOnServer': false,
       'message':
-          'Gagal menghapus akun di server. Periksa koneksi internet dan coba lagi.',
+          'Konfigurasi Supabase belum aktif. Periksa koneksi internet dan coba lagi.',
     };
   }
 
   /// 2d-b. Fase 3: Perbarui Nama, Email, & Avatar Profil Pengguna (`public.profiles` + Supabase Auth)
-  /// Tetap mempertahankan fallback Local Dart Backend saat Supabase belum dikonfigurasi.
   static Future<Map<String, dynamic>> updateUserProfile({
     required String currentEmail,
     required String newName,
@@ -770,34 +690,10 @@ class ApiService {
       }
     }
 
-    // B. Fallback transisi ke Local Dart Backend (saat Supabase belum dikonfigurasi)
-    bool updatedOnServer = false;
-    try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 2);
-      final req = await client.patchUrl(Uri.parse('$localBackendUrl/profile'));
-      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-      req.add(
-        utf8.encode(
-          jsonEncode({
-            'currentEmail': cleanCurrent,
-            'name': cleanName,
-            'email': cleanNew,
-          }),
-        ),
-      );
-      final res = await req.close();
-      final body = await res.transform(utf8.decoder).join();
-      if (res.statusCode == 200) {
-        updatedOnServer = true;
-      } else if (res.statusCode == 400 || res.statusCode == 409) {
-        return jsonDecode(body) as Map<String, dynamic>;
-      }
-    } catch (_) {}
-
+    // B. Mode offline / widget test (ketika Supabase belum dikonfigurasi)
     return {
       'success': true,
-      'updatedOnServer': updatedOnServer,
+      'updatedOnServer': false,
       'message': 'Profil berhasil diperbarui.',
       'user': {
         'name': cleanName,
@@ -883,26 +779,7 @@ class ApiService {
       'preset': preset,
     };
 
-    // 1. Coba panggil melalui Dart Backend (http://localhost:5000/api/analyze)
-    try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 4);
-      final req = await client.postUrl(Uri.parse('$localBackendUrl/analyze'));
-      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-      req.add(utf8.encode(jsonEncode(payload)));
-      final res = await req.close();
-      if (res.statusCode == 200) {
-        final body = await res.transform(utf8.decoder).join();
-        final decoded = jsonDecode(body) as Map<String, dynamic>;
-        if (decoded['success'] == true && decoded['result'] != null) {
-          return AnalysisResultModel.fromJson(
-            Map<String, dynamic>.from(decoded['result'] as Map),
-          ).copyWith(analysisId: effectiveAnalysisId);
-        }
-      }
-    } catch (_) {}
-
-    // 2. Jika Dart Backend belum dinyalakan, panggil langsung Python AI Service (http://localhost:8000/predict)
+    // 1. Panggil Python AI Service (opsional, jika dijalankan secara lokal pada port 8000)
     try {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 4);
@@ -920,7 +797,7 @@ class ApiService {
       }
     } catch (_) {}
 
-    // 3. Fallback ke analisis RGB lokal langsung di Dart jika foto bytes tersedia
+    // 2. Analisis RGB lokal langsung di perangkat jika foto bytes tersedia
     if (imageBytes != null && imageBytes.isNotEmpty) {
       return _localFallbackFromBytes(imageBytes)
           .copyWith(analysisId: effectiveAnalysisId);
@@ -1413,7 +1290,7 @@ class ApiService {
       }
     }
 
-    // B. Fallback transisi ke Local Storage + Local Dart Backend (hanya saat Supabase belum aktif / offline test)
+    // B. Mode offline / widget test (hanya saat Supabase belum dikonfigurasi)
     final session = AnalysisHistorySession(
       analysisId: effectiveAnalysisId,
       userEmail: cleanEmail,
@@ -1432,42 +1309,7 @@ class ApiService {
       recommendations: recommendations ?? const [],
     );
     AnalysisHistoryStore.upsertSession(session);
-
-    bool syncedRemote = false;
-    try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 2);
-      final req = await client.postUrl(Uri.parse('$localBackendUrl/history'));
-      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-      req.add(
-        utf8.encode(
-          jsonEncode({
-            'analysisId': effectiveAnalysisId,
-            'email': cleanEmail,
-            'photoUrl': photoUrl,
-            'createdAt': effectiveDate,
-            'skinTone': skinTone,
-            'skinToneHex': effectiveSkinHex,
-            'undertone': undertone,
-            'undertoneHex': effectiveUndertoneHex,
-            'personalColor': personalColor,
-            'palette': effectivePalette,
-            'summary': karakteristik,
-            if (recommendations != null)
-              'recommendations':
-                  recommendations.map((r) => r.toJson()).toList(),
-          }),
-        ),
-      );
-      final res = await req.close();
-      await res.drain<void>();
-      if (res.statusCode == 201 || res.statusCode == 200) {
-        syncedRemote = true;
-      }
-    } catch (_) {}
-
-    return syncedRemote ||
-        AnalysisHistoryStore.hasSession(cleanEmail, effectiveAnalysisId);
+    return AnalysisHistoryStore.hasSession(cleanEmail, effectiveAnalysisId);
   }
 
   /// 5. Fase 5, 6, & 7: Ambil Daftar Sesi Riwayat Analisis + Rekomendasi + Signed URL Foto.
@@ -1569,41 +1411,10 @@ class ApiService {
       }
     }
 
-    // B. Fallback transisi ke Local Dart Backend + penyimpanan lokal (saat Supabase belum dikonfigurasi)
-    try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 2);
-      final emailQuery = cleanEmail.isNotEmpty
-          ? '?email=${Uri.encodeComponent(cleanEmail)}'
-          : '';
-      final req = await client.getUrl(
-        Uri.parse('$localBackendUrl/history$emailQuery'),
-      );
-      final res = await req.close();
-      if (res.statusCode == 200) {
-        final body = await res.transform(utf8.decoder).join();
-        final decoded = jsonDecode(body) as Map<String, dynamic>;
-        final hist = decoded['history'] as List?;
-        if (hist != null) {
-          for (final item in hist.whereType<Map>()) {
-            remoteSessions.add(
-              AnalysisHistorySession.fromJson(
-                Map<String, dynamic>.from(item),
-              ),
-            );
-          }
-        }
-      }
-    } catch (_) {}
-
-    final localSessions = cleanEmail.isNotEmpty
+    // B. Mode offline / widget test (hanya saat Supabase belum dikonfigurasi)
+    return cleanEmail.isNotEmpty
         ? AnalysisHistoryStore.getSessionsForUser(cleanEmail)
         : const <AnalysisHistorySession>[];
-
-    return AnalysisHistoryStore.mergeAndDeduplicate(
-      remoteSessions: remoteSessions,
-      localSessions: localSessions,
-    );
   }
 
   /// 5b. Wrapper kompatibilitas untuk mengambil riwayat dalam bentuk `List<Map<String, dynamic>>`
@@ -1802,27 +1613,11 @@ class ApiService {
       }
     }
 
-    // 2. Fallback transisi ke penyimpanan lokal + Local Dart Backend (saat Supabase belum dikonfigurasi)
-    bool deletedLocally = false;
+    // 2. Mode offline / widget test (hanya saat Supabase belum dikonfigurasi)
     if (cleanEmail.isNotEmpty) {
-      deletedLocally = AnalysisHistoryStore.deleteSession(cleanEmail, cleanId);
+      return AnalysisHistoryStore.deleteSession(cleanEmail, cleanId);
     }
-
-    bool deletedRemote = false;
-    try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 2);
-      final req = await client.deleteUrl(
-        Uri.parse('$localBackendUrl/history?id=${Uri.encodeComponent(cleanId)}'),
-      );
-      final res = await req.close();
-      await res.drain<void>();
-      if (res.statusCode == 200) {
-        deletedRemote = true;
-      }
-    } catch (_) {}
-
-    return deletedLocally || deletedRemote;
+    return false;
   }
 
   /// 6A. Midtrans Sandbox: Buat Tagihan Pembayaran Premium melalui Edge Function `create-payment`
@@ -1972,8 +1767,6 @@ class ApiService {
   /// 6C. Fase 8: Aktivasi Premium Tervalidasi Server via Edge Function `activate-premium`
   /// (Client tidak pernah boleh mengubah `profiles.is_premium` secara langsung).
   static Future<bool> unlockPremium(dynamic userIdentifier) async {
-    final email = userIdentifier is String ? userIdentifier : 'yumna@gmail.com';
-
     // A. Supabase Edge Function `activate-premium` (Utama)
     final sbClient = SupabaseConfig.clientOrNull;
     if (sbClient != null && sbClient.auth.currentSession != null) {
@@ -1990,21 +1783,6 @@ class ApiService {
         return false;
       }
     }
-
-    // B. Fallback transisi ke Local Dart Backend (saat Supabase belum dikonfigurasi)
-    try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 2);
-      final req = await client.postUrl(
-        Uri.parse('$localBackendUrl/premium/unlock'),
-      );
-      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-      req.add(utf8.encode(jsonEncode({'email': email})));
-      final res = await req.close();
-      if (res.statusCode == 200) {
-        return true;
-      }
-    } catch (_) {}
 
     return false;
   }
@@ -2027,6 +1805,7 @@ class ApiService {
           .trim()
           .replaceAll('#', '');
       final cHex = 0xFF000000 | (int.tryParse(hStr, radix: 16) ?? 0xB6634B);
+      final shadeImgUrl = (s['shade_image_url'] as String? ?? '').trim();
       return <String, dynamic>{
         if (s['id'] != null) 'id': s['id'].toString(),
         'name': (s['name'] as String? ?? '').trim(),
@@ -2034,6 +1813,10 @@ class ApiService {
         'skinTone': (s['skin_tone'] as String? ?? '').trim(),
         'undertone': (s['undertone'] as String? ?? '').trim(),
         'personalColor': (s['personal_color'] as String? ?? '').trim(),
+        if (shadeImgUrl.isNotEmpty) ...{
+          'imageUrl': shadeImgUrl,
+          'shade_image_url': shadeImgUrl,
+        },
       };
     }).toList();
 
@@ -2069,6 +1852,8 @@ class ApiService {
       'brand': brand,
       'shade': shadeName,
       if (firstShade?['id'] != null) 'shadeId': firstShade!['id'].toString(),
+      if (firstShade?['imageUrl'] != null)
+        'shadeImageUrl': firstShade!['imageUrl'].toString(),
       'shadeHex': colorHex,
       'price': priceNum,
       'priceLabel': 'Rp${_formatThousand(priceNum)}',
@@ -2099,7 +1884,7 @@ class ApiService {
         .select(
           'id, legacy_id, name, brand, category, product_type, description, '
           'price, shopee_url, tokopedia_url, image_url, '
-          'shades(id, name, color_hex, skin_tone, undertone, personal_color, sort_order)',
+          'shades(id, name, color_hex, skin_tone, undertone, personal_color, shade_image_url, sort_order)',
         )
         .eq('is_active', true)
         .order('legacy_id', ascending: true);
@@ -2125,7 +1910,7 @@ class ApiService {
             .select(
               'id, legacy_id, name, brand, category, product_type, description, '
               'price, shopee_url, tokopedia_url, image_url, '
-              'shades(id, name, color_hex, skin_tone, undertone, personal_color, sort_order)',
+              'shades(id, name, color_hex, skin_tone, undertone, personal_color, shade_image_url, sort_order)',
             )
             .eq('is_active', true);
 
@@ -2155,42 +1940,43 @@ class ApiService {
         }
 
         if (mapped.isNotEmpty) {
+          int verifiedShadeCount = 0;
+          int verifiedProductImgCount = 0;
+          for (final p in mapped) {
+            final prodUrl = (p['imageName'] ?? '').toString().trim();
+            if (prodUrl.startsWith('https://') ||
+                prodUrl.startsWith('http://')) {
+              verifiedProductImgCount++;
+            }
+            final shList = (p['allShades'] as List? ?? const []);
+            for (final s in shList) {
+              if (s is Map) {
+                final u =
+                    (s['imageUrl'] ?? s['shade_image_url'] ?? '').toString().trim();
+                if (u.startsWith('https://') || u.startsWith('http://')) {
+                  verifiedShadeCount++;
+                }
+              }
+            }
+          }
+          debugPrint(
+            '[ShadeImage] Supabase fetchProducts(category=${category ?? "Semua"}): '
+            '${mapped.length} produk dimuat ($verifiedProductImgCount foto produk utama, '
+            '$verifiedShadeCount shade memiliki shade_image_url).',
+          );
           return mapped;
         }
       } catch (e, st) {
         debugPrint('[Catalog] Gagal memuat products dari Supabase: $e\n$st');
       }
+    } else {
+      debugPrint(
+        '[ShadeImage] WARNING: Supabase tidak aktif (pastikan menjalankan dengan '
+        '--dart-define-from-file=.env.json). Menggunakan fallback statis kCatalogProducts (0 shade_image_url).',
+      );
     }
 
-    // B. Fallback transisi ke Local Dart Backend (db.json)
-    try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 2);
-      final queryParams = <String, String>{};
-      if (category != null && category.isNotEmpty && category != 'Semua') {
-        queryParams['category'] = category;
-      }
-      if (undertone != null && undertone.isNotEmpty) {
-        queryParams['undertone'] = undertone;
-      }
-      if (maxBudget != null) {
-        queryParams['maxPrice'] = maxBudget.toString();
-      }
-      final uri = Uri.parse('$localBackendUrl/products')
-          .replace(queryParameters: queryParams.isEmpty ? null : queryParams);
-      final req = await client.getUrl(uri);
-      final res = await req.close();
-      if (res.statusCode == 200) {
-        final body = await res.transform(utf8.decoder).join();
-        final decoded = jsonDecode(body) as Map<String, dynamic>;
-        final prods = decoded['products'] as List?;
-        if (prods != null && prods.isNotEmpty) {
-          return prods.cast<Map<String, dynamic>>();
-        }
-      }
-    } catch (_) {}
-
-    // C. Fallback ke Katalog Lengkap Lokal
+    // B. Fallback katalog statis (hanya untuk mode offline / widget test)
     return kCatalogProducts;
   }
 

@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import '../main.dart';
 import '../models/product_model.dart';
 import '../services/api_service.dart';
@@ -172,6 +173,9 @@ class RekomendasiPage extends StatefulWidget {
   final VoidCallback? onStartAnalysis;
   final ValueChanged<List<Map<String, dynamic>>>? onRankedProductsLoaded;
   final List<Map<String, dynamic>>? initialCatalog;
+  final Map<String, Map<String, dynamic>>? selectedShadesByProductId;
+  final void Function(String productKey, Map<String, dynamic> shade)?
+      onShadeSelected;
 
   const RekomendasiPage({
     super.key,
@@ -182,6 +186,8 @@ class RekomendasiPage extends StatefulWidget {
     this.onStartAnalysis,
     this.onRankedProductsLoaded,
     this.initialCatalog,
+    this.selectedShadesByProductId,
+    this.onShadeSelected,
   });
 
   @override
@@ -191,8 +197,10 @@ class RekomendasiPage extends StatefulWidget {
 class _RekomendasiPageState extends State<RekomendasiPage> {
   String _selectedCat = 'Semua';
   String _selectedPriceRange = 'all';
+  bool _isLoadingCatalog = false;
   late List<Map<String, dynamic>> _rawProducts;
   late List<Map<String, dynamic>> _products;
+  final Map<String, Map<String, dynamic>> _selectedShadeByProductId = {};
 
   final List<String> _categories = [
     'Semua',
@@ -250,25 +258,138 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
       _rawProducts,
       analysis: widget.analysisResult,
     );
-    setState(() => _products = evaluated);
+    setState(() {
+      _selectedShadeByProductId.clear();
+      _products = evaluated;
+    });
     widget.onRankedProductsLoaded?.call(evaluated);
   }
 
   Future<void> _loadProductsFromBackend() async {
-    // Ambil katalog penuh pada kategori terpilih agar scoring +3/+2/+2 dapat mengevaluasi
-    // semua produk & memilih shade terbaik untuk setiap produk induk.
-    final fetched = await ApiService.fetchProducts(
-      category: _selectedCat,
-    );
-    if (mounted && fetched.isNotEmpty) {
-      _rawProducts = fetched;
-      final evaluated = ProductMatchingHelper.evaluateCatalogProducts(
-        _rawProducts,
-        analysis: widget.analysisResult,
-      );
-      setState(() => _products = evaluated);
-      widget.onRankedProductsLoaded?.call(evaluated);
+    if (mounted) {
+      setState(() => _isLoadingCatalog = true);
     }
+    try {
+      // Ambil katalog penuh pada kategori terpilih agar scoring +3/+2/+2 dapat mengevaluasi
+      // semua produk & memilih shade terbaik untuk setiap produk induk.
+      final fetched = await ApiService.fetchProducts(
+        category: _selectedCat,
+      );
+      if (mounted && fetched.isNotEmpty) {
+        _rawProducts = fetched;
+        final evaluated = ProductMatchingHelper.evaluateCatalogProducts(
+          _rawProducts,
+          analysis: widget.analysisResult,
+        );
+        setState(() {
+          _products = evaluated;
+          _isLoadingCatalog = false;
+        });
+        widget.onRankedProductsLoaded?.call(evaluated);
+        return;
+      }
+    } catch (_) {}
+    if (mounted) {
+      setState(() => _isLoadingCatalog = false);
+    }
+  }
+
+  String _productKey(Map<String, dynamic> item) {
+    final id = item['id']?.toString().trim() ?? '';
+    if (id.isNotEmpty) return id;
+    return '${item['brand']}_${item['name']}'.toLowerCase();
+  }
+
+  List<Map<String, dynamic>> _getShadesForProduct(Map<String, dynamic> item) {
+    final raw = (item['allShades'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    if (raw.isEmpty) {
+      return [
+        {
+          if (item['shadeId'] != null) 'id': item['shadeId'].toString(),
+          'name': (item['shade'] ?? 'Universal').toString(),
+          'hex': (item['shadeHex'] as num?)?.toInt() ?? 0xFFB6634B,
+        },
+      ];
+    }
+    final seenNames = <String>{};
+    final unique = <Map<String, dynamic>>[];
+    for (final s in raw) {
+      final name = (s['name'] ?? '').toString().trim();
+      final key = name.toLowerCase();
+      if (name.isNotEmpty && seenNames.add(key)) {
+        unique.add(s);
+      }
+    }
+    return unique.isNotEmpty ? unique : raw;
+  }
+
+  Map<String, dynamic> _resolveActiveShade(
+    Map<String, dynamic> item,
+    List<Map<String, dynamic>> shades,
+  ) {
+    final prodKey = _productKey(item);
+    final userPicked =
+        _selectedShadeByProductId[prodKey] ??
+        widget.selectedShadesByProductId?[prodKey];
+    if (userPicked != null) {
+      final pickedName = (userPicked['name'] ?? '').toString();
+      for (final s in shades) {
+        if ((s['name'] ?? '').toString() == pickedName) {
+          return s;
+        }
+      }
+    }
+    final defaultName = (item['shade'] ?? '').toString();
+    for (final s in shades) {
+      if ((s['name'] ?? '').toString() == defaultName) {
+        return s;
+      }
+    }
+    return shades.first;
+  }
+
+  Map<String, dynamic> _buildProductPayloadWithShade(
+    Map<String, dynamic> item,
+    Map<String, dynamic> activeShade,
+  ) {
+    final copy = Map<String, dynamic>.from(item);
+    final activeName = (activeShade['name'] ?? item['shade'] ?? 'Universal').toString();
+    final activeHex = (activeShade['hex'] as num?)?.toInt() ??
+        (item['shadeHex'] as num?)?.toInt() ??
+        0xFFB6634B;
+    final activeShadeImg =
+        (activeShade['imageUrl'] ?? activeShade['shade_image_url'] ?? '')
+            .toString()
+            .trim();
+    copy['shade'] = activeName;
+    copy['shadeHex'] = activeHex;
+    if (activeShade['id'] != null) {
+      copy['shadeId'] = activeShade['id'].toString();
+    }
+    if (activeShadeImg.isNotEmpty) {
+      copy['shadeImageUrl'] = activeShadeImg;
+    } else {
+      copy.remove('shadeImageUrl');
+    }
+    copy['recommendedShade'] =
+        (item['recommendedShade'] ?? item['shade'] ?? activeName).toString();
+    if (widget.analysisResult != null) {
+      final score = ProductMatchingHelper.scoreShadeForAnalysis(
+        activeShade,
+        widget.analysisResult!,
+      );
+      copy['matchScore'] = score;
+      copy['whyMatch'] = ProductMatchingHelper.buildWhyMatchForShade(
+        shadeName: activeName,
+        shade: activeShade,
+        analysis: widget.analysisResult!,
+        score: score,
+      );
+    }
+    return copy;
   }
 
   @override
@@ -528,26 +649,57 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              hasAnalysis ? 'Rekomendasi untukmu' : 'Daftar Produk',
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: CocokinColors.textDark,
+            Expanded(
+              child: Text(
+                hasAnalysis ? 'Rekomendasi untukmu' : 'Daftar Produk',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: CocokinColors.textDark,
+                ),
               ),
             ),
-            const Text(
-              'Ketuk produk untuk detail',
-              style: TextStyle(
-                fontSize: 11,
-                color: CocokinColors.textMuted,
+            const SizedBox(width: 8),
+            const Flexible(
+              child: Text(
+                'Ketuk produk untuk detail',
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: CocokinColors.textMuted,
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
 
-        if (visibleProducts.isEmpty)
+        if (_isLoadingCatalog && _products.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: CocokinColors.borderLight),
+            ),
+            child: const Column(
+              children: [
+                CircularProgressIndicator(
+                  color: CocokinColors.primaryMauve,
+                  strokeWidth: 2.5,
+                ),
+                SizedBox(height: 12),
+                Text(
+                  'Memuat katalog produk & pilihan shade...',
+                  style: TextStyle(fontSize: 12.5, color: CocokinColors.textBody),
+                ),
+              ],
+            ),
+          )
+        else if (visibleProducts.isEmpty)
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(24),
@@ -579,10 +731,82 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
             ),
           )
         else ...[
-          for (final item in visibleProducts) ...[
-            _buildProductCard(item, hasAnalysis: hasAnalysis),
-            const SizedBox(height: 14),
-          ],
+          if (_isLoadingCatalog)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: LinearProgressIndicator(
+                minHeight: 3,
+                color: CocokinColors.primaryMauve,
+                backgroundColor: CocokinColors.borderLight,
+              ),
+            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final bool isTablet = constraints.maxWidth >= 680;
+              if (!isTablet) {
+                return Column(
+                  children: [
+                    for (final item in visibleProducts) ...[
+                      KeyedSubtree(
+                        key: ValueKey<String>(
+                          'product_card::${_productKey(item)}',
+                        ),
+                        child: _buildProductCard(
+                          item,
+                          hasAnalysis: hasAnalysis,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                  ],
+                );
+              }
+
+              final rows = <Widget>[];
+              for (int i = 0; i < visibleProducts.length; i += 2) {
+                final left = visibleProducts[i];
+                final right = (i + 1 < visibleProducts.length)
+                    ? visibleProducts[i + 1]
+                    : null;
+                rows.add(
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: KeyedSubtree(
+                            key: ValueKey<String>(
+                              'product_card::${_productKey(left)}',
+                            ),
+                            child: _buildProductCard(
+                              left,
+                              hasAnalysis: hasAnalysis,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: right != null
+                              ? KeyedSubtree(
+                                  key: ValueKey<String>(
+                                    'product_card::${_productKey(right)}',
+                                  ),
+                                  child: _buildProductCard(
+                                    right,
+                                    hasAnalysis: hasAnalysis,
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+              return Column(children: rows);
+            },
+          ),
           if (widget.accountType == AccountType.free && hiddenCount > 0)
             Container(
               width: double.infinity,
@@ -661,107 +885,294 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
     Map<String, dynamic> item, {
     required bool hasAnalysis,
   }) {
-    final shadeCount = (item['allShades'] as List? ?? const []).length;
-    final matchScore = (item['matchScore'] as num?)?.toInt();
+    final shades = _getShadesForProduct(item);
+    final shadeCount = shades.length;
+    final activeShade = _resolveActiveShade(item, shades);
+    final activeShadeName =
+        (activeShade['name'] ?? item['shade'] ?? 'Universal').toString();
+    final activeShadeHex = (activeShade['hex'] as num?)?.toInt() ??
+        (item['shadeHex'] as num?)?.toInt() ??
+        0xFFB6634B;
+    final recommendedShadeName =
+        (item['recommendedShade'] ?? item['shade'] ?? '').toString();
+    final isRecommendedActive = hasAnalysis &&
+        recommendedShadeName.isNotEmpty &&
+        activeShadeName == recommendedShadeName;
 
-    return GestureDetector(
-      onTap: () => widget.onSelectProduct(item),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: CocokinColors.borderLight),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: double.infinity,
-              height: 165,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFAF7F5),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              alignment: Alignment.center,
-              child: buildProductIllustrationWidget(item['type'] as String),
+    final int? activeMatchScore = hasAnalysis && widget.analysisResult != null
+        ? ProductMatchingHelper.scoreShadeForAnalysis(
+            activeShade,
+            widget.analysisResult!,
+          )
+        : (item['matchScore'] as num?)?.toInt();
+
+    final shadeUndertone = (activeShade['undertone'] ?? '').toString().trim();
+    final shadeSkinTone =
+        (activeShade['skinTone'] ?? activeShade['skin_tone'] ?? '')
+            .toString()
+            .trim();
+    final hexLabel =
+        '#${(activeShadeHex & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+    final metaParts = <String>[
+      if (shadeUndertone.isNotEmpty) shadeUndertone,
+      if (shadeSkinTone.isNotEmpty) shadeSkinTone,
+      hexLabel,
+    ];
+    final prodKey = _productKey(item);
+
+    final rawShadeImg =
+        (activeShade['imageUrl'] ?? activeShade['shade_image_url'] ?? '')
+            .toString()
+            .trim();
+    final activeShadeImageUrl =
+        ProductMatchingHelper.isValidHttpImageUrl(rawShadeImg)
+            ? rawShadeImg
+            : '';
+    final rawParentImg = (item['imageName'] as String? ?? '').trim();
+    final parentProductImageUrl =
+        ProductMatchingHelper.isValidHttpImageUrl(rawParentImg)
+            ? rawParentImg
+            : '';
+    final resolvedDisplayImageUrl = activeShadeImageUrl.isNotEmpty
+        ? activeShadeImageUrl
+        : parentProductImageUrl;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: CocokinColors.borderLight),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => widget.onSelectProduct(
+              _buildProductPayloadWithShade(item, activeShade),
             ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    item['name'] as String,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF1F1614),
+                buildProductPrimaryImage(
+                  imageUrl: resolvedDisplayImageUrl,
+                  shadeImageUrl: activeShadeImageUrl,
+                  fallbackProductImageUrl: parentProductImageUrl,
+                  productType: (item['type'] as String?) ?? 'lip',
+                  productName: (item['name'] as String?) ?? '-',
+                  shadeName: activeShadeName,
+                  shadeKey: '$prodKey::$activeShadeName',
+                  height: 155,
+                  borderRadius: 12,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item['name'] as String,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1F1614),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  item['brand'] as String,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: CocokinColors.textMuted,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: Color(
-                      (item['shadeHex'] as num?)?.toInt() ?? 0xFFB6634B,
+                    const SizedBox(width: 8),
+                    Text(
+                      item['brand'] as String,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: CocokinColors.textMuted,
+                      ),
                     ),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: CocokinColors.borderCard),
-                  ),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    hasAnalysis
-                        ? 'Shade Terbaik: ${item['shade']}'
-                        : '${item['shade']} ($shadeCount pilihan shade)',
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Container(
+                      width: 13,
+                      height: 13,
+                      decoration: BoxDecoration(
+                        color: Color(activeShadeHex),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: CocokinColors.borderCard),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        hasAnalysis
+                            ? (isRecommendedActive
+                                ? 'Shade Terbaik: $activeShadeName'
+                                : 'Shade Dipilih: $activeShadeName')
+                            : '$activeShadeName ($shadeCount pilihan shade)',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: CocokinColors.textDark,
+                        ),
+                      ),
+                    ),
+                    if (hasAnalysis &&
+                        activeMatchScore != null &&
+                        activeMatchScore > 0) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: CocokinColors.bgSoftPink,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          'Cocok • $activeMatchScore/7',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: CocokinColors.primaryMauve,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                if (metaParts.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    metaParts.join(' • '),
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 10.5,
                       color: CocokinColors.textMuted,
                     ),
                   ),
-                ),
-                if (hasAnalysis && matchScore != null && matchScore > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: CocokinColors.bgSoftPink,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(
-                      'Cocok • $matchScore/7',
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: CocokinColors.primaryMauve,
-                      ),
-                    ),
-                  ),
+                ],
               ],
             ),
-            const SizedBox(height: 8),
-            Row(
+          ),
+          if (shadeCount > 1) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 34,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: shades.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                itemBuilder: (context, index) {
+                  final sh = shades[index];
+                  final sName = (sh['name'] ?? '').toString();
+                  final sHex = (sh['hex'] as num?)?.toInt() ?? 0xFFB6634B;
+                  final isSelected = sName == activeShadeName;
+                  final isRec = hasAnalysis &&
+                      recommendedShadeName.isNotEmpty &&
+                      sName == recommendedShadeName;
+
+                  return GestureDetector(
+                    onTap: () {
+                      final tappedShadeImg =
+                          (sh['imageUrl'] ?? sh['shade_image_url'] ?? '')
+                              .toString()
+                              .trim();
+                      final parentImg =
+                          (item['imageName'] ?? '').toString().trim();
+                      debugPrint(
+                        '[ShadeImage] Tap Shade | product="${item['name']}" | '
+                        'shade="$sName" | '
+                        'shade_image_url="${tappedShadeImg.isEmpty ? 'NULL' : tappedShadeImg}" | '
+                        'product_image_url="${parentImg.isEmpty ? 'NULL' : parentImg}"',
+                      );
+                      setState(() {
+                        _selectedShadeByProductId[prodKey] = sh;
+                      });
+                      widget.onShadeSelected?.call(prodKey, sh);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? CocokinColors.bgSoftPink
+                            : CocokinColors.bgMain,
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                          color: isSelected
+                              ? CocokinColors.primaryMauve
+                              : CocokinColors.borderLight,
+                          width: isSelected ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 15,
+                            height: 15,
+                            decoration: BoxDecoration(
+                              color: Color(sHex),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isSelected
+                                    ? CocokinColors.primaryMauve
+                                    : CocokinColors.borderCard,
+                                width: isSelected ? 1.4 : 0.8,
+                              ),
+                            ),
+                            child: isSelected
+                                ? const Icon(
+                                    Icons.check_rounded,
+                                    size: 10,
+                                    color: Colors.white,
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            sName,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: isSelected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: CocokinColors.textDark,
+                            ),
+                          ),
+                          if (isRec) ...[
+                            const SizedBox(width: 3),
+                            const Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 11,
+                              color: CocokinColors.primaryMauve,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => widget.onSelectProduct(
+              _buildProductPayloadWithShade(item, activeShade),
+            ),
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
@@ -782,7 +1193,182 @@ class _RekomendasiPageState extends State<RekomendasiPage> {
                 ),
               ],
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Widget foto produk per shade:
+/// - Memprioritaskan foto spesifik shade (`shades.shade_image_url`) bila tersedia
+/// - Fallback ke foto produk induk (`products.image_url`) bila shade belum memiliki foto khusus
+/// - Mencatat debug log `[ShadeImage]` setiap perpindahan shade dan error load gambar jaringan.
+Widget buildProductPrimaryImage({
+  required String? imageUrl,
+  String? shadeImageUrl,
+  String? fallbackProductImageUrl,
+  required String productType,
+  String? productName,
+  String? shadeName,
+  String? shadeKey,
+  double height = 160,
+  double borderRadius = 12,
+}) {
+  return _ProductShadePrimaryImage(
+    imageUrl: imageUrl,
+    shadeImageUrl: shadeImageUrl,
+    fallbackProductImageUrl: fallbackProductImageUrl,
+    productType: productType,
+    productName: productName,
+    shadeName: shadeName,
+    shadeKey: shadeKey,
+    height: height,
+    borderRadius: borderRadius,
+  );
+}
+
+class _ProductShadePrimaryImage extends StatefulWidget {
+  final String? imageUrl;
+  final String? shadeImageUrl;
+  final String? fallbackProductImageUrl;
+  final String productType;
+  final String? productName;
+  final String? shadeName;
+  final String? shadeKey;
+  final double height;
+  final double borderRadius;
+
+  const _ProductShadePrimaryImage({
+    required this.imageUrl,
+    this.shadeImageUrl,
+    this.fallbackProductImageUrl,
+    required this.productType,
+    this.productName,
+    this.shadeName,
+    this.shadeKey,
+    required this.height,
+    required this.borderRadius,
+  });
+
+  @override
+  State<_ProductShadePrimaryImage> createState() =>
+      _ProductShadePrimaryImageState();
+}
+
+class _ProductShadePrimaryImageState extends State<_ProductShadePrimaryImage> {
+  static const Map<String, String> _networkImageHeaders = {
+    'User-Agent':
+        'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _logActiveImage();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ProductShadePrimaryImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.shadeKey != widget.shadeKey ||
+        oldWidget.imageUrl != widget.imageUrl ||
+        oldWidget.shadeImageUrl != widget.shadeImageUrl) {
+      _logActiveImage();
+    }
+  }
+
+  void _logActiveImage() {
+    final cleanUrl = (widget.imageUrl ?? '').trim();
+    final shadeUrl = (widget.shadeImageUrl ?? '').trim();
+    debugPrint(
+      '[ShadeImage] Render Widget | product="${widget.productName ?? '-'}" | '
+      'shade="${widget.shadeName ?? '-'}" | '
+      'shade_image_url="${shadeUrl.isEmpty ? 'NULL' : shadeUrl}" | '
+      'final_url="${cleanUrl.isEmpty ? 'FALLBACK_ILLUSTRATION(${widget.productType})' : cleanUrl}"',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cleanUrl = (widget.imageUrl ?? '').trim();
+    final cleanFallback = (widget.fallbackProductImageUrl ?? '').trim();
+    final bool isNetworkUrl = ProductMatchingHelper.isValidHttpImageUrl(cleanUrl);
+    final bool hasDistinctFallbackUrl = cleanFallback.isNotEmpty &&
+        cleanFallback != cleanUrl &&
+        ProductMatchingHelper.isValidHttpImageUrl(cleanFallback);
+
+    Widget buildFallbackWidget() {
+      if (hasDistinctFallbackUrl) {
+        return Image.network(
+          cleanFallback,
+          key: ValueKey<String>('fallback::$cleanFallback'),
+          width: double.infinity,
+          height: widget.height,
+          fit: BoxFit.contain,
+          gaplessPlayback: false,
+          headers: _networkImageHeaders,
+          errorBuilder: (_, err, __) {
+            debugPrint(
+              '[ShadeImage] ERROR Load FallbackImage | '
+              'product="${widget.productName ?? '-'}" | '
+              'shade="${widget.shadeName ?? '-'}" | '
+              'url="$cleanFallback" | error=$err',
+            );
+            return buildProductIllustrationWidget(widget.productType);
+          },
+        );
+      }
+      return buildProductIllustrationWidget(widget.productType);
+    }
+
+    final Widget content = isNetworkUrl
+        ? Image.network(
+            cleanUrl,
+            key: ValueKey<String>(cleanUrl),
+            width: double.infinity,
+            height: widget.height,
+            fit: BoxFit.contain,
+            gaplessPlayback: false,
+            headers: _networkImageHeaders,
+            loadingBuilder: (context, child, loadingProgress) {
+              if (loadingProgress == null) return child;
+              return const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: CocokinColors.primaryMauve,
+                ),
+              );
+            },
+            errorBuilder: (_, error, __) {
+              debugPrint(
+                '[ShadeImage] ERROR Load NetworkImage | '
+                'product="${widget.productName ?? '-'}" | '
+                'shade="${widget.shadeName ?? '-'}" | '
+                'url="$cleanUrl" | error=$error',
+              );
+              return buildFallbackWidget();
+            },
+          )
+        : KeyedSubtree(
+            key: ValueKey<String>(
+              widget.shadeKey ?? 'placeholder::${widget.productType}',
+            ),
+            child: buildProductIllustrationWidget(widget.productType),
+          );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(widget.borderRadius),
+      child: Container(
+        width: double.infinity,
+        height: widget.height,
+        color: const Color(0xFFFAF7F5),
+        alignment: Alignment.center,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          child: content,
         ),
       ),
     );

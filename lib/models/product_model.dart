@@ -10,6 +10,8 @@ class ProductModel {
   final String type;
   final String description;
   final String whyMatch;
+  final String imageName;
+  final String? shadeImageUrl;
   final List<Map<String, dynamic>> allShades;
   final String shopeeUrl;
   final String tokopediaUrl;
@@ -26,12 +28,18 @@ class ProductModel {
     required this.type,
     required this.description,
     required this.whyMatch,
+    this.imageName = '',
+    this.shadeImageUrl,
     required this.allShades,
     required this.shopeeUrl,
     required this.tokopediaUrl,
   });
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
+    final rawShadeImg =
+        (json['shadeImageUrl'] ?? json['shade_image_url'] ?? '')
+            .toString()
+            .trim();
     return ProductModel(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -44,6 +52,10 @@ class ProductModel {
       type: json['type'] as String,
       description: json['description'] as String,
       whyMatch: json['whyMatch'] as String,
+      imageName: (json['imageName'] ?? json['image_url'] ?? '')
+          .toString()
+          .trim(),
+      shadeImageUrl: rawShadeImg.isNotEmpty ? rawShadeImg : null,
       allShades: (json['allShades'] as List).cast<Map<String, dynamic>>(),
       shopeeUrl: json['shopeeUrl'] as String,
       tokopediaUrl: json['tokopediaUrl'] as String,

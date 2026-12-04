@@ -6,6 +6,44 @@ import '../models/product_model.dart';
 /// - Undertone      = +2
 /// - Skin Tone      = +2
 class ProductMatchingHelper {
+  /// Memeriksa apakah nilai URL merupakan URL HTTP/HTTPS yang valid (bukan nama file dummy seperti 'blush.png').
+  static bool isValidHttpImageUrl(dynamic raw) {
+    final url = (raw ?? '').toString().trim();
+    return url.startsWith('https://') || url.startsWith('http://');
+  }
+
+  /// Memeriksa apakah URL katalog produksi menggunakan HTTPS resmi dan bukan placeholder.
+  static bool isVerifiedHttpsCatalogUrl(dynamic raw) {
+    final url = (raw ?? '').toString().trim();
+    if (!url.startsWith('https://')) return false;
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty || !uri.host.contains('.')) {
+      return false;
+    }
+    final host = uri.host.toLowerCase();
+    if (host == 'example.com' ||
+        host.endsWith('.example.com') ||
+        host == 'localhost' ||
+        host == '127.0.0.1') {
+      return false;
+    }
+    return uri.path.isNotEmpty && uri.path != '/';
+  }
+
+  /// Menghitung jumlah shade dalam suatu produk yang memiliki `shade_image_url` HTTP/HTTPS valid.
+  static int countVerifiedShadeImages(Map<String, dynamic> prod) {
+    final shades = prod['allShades'];
+    if (shades is! List) return 0;
+    int count = 0;
+    for (final s in shades) {
+      if (s is Map &&
+          isValidHttpImageUrl(s['imageUrl'] ?? s['shade_image_url'])) {
+        count++;
+      }
+    }
+    return count;
+  }
+
   /// Menghitung skor kecocokan satu shade terhadap [analysis].
   static int scoreShadeForAnalysis(
     Map<String, dynamic> shade,
@@ -88,12 +126,59 @@ class ProductMatchingHelper {
 
     // State A: Belum ada analisis -> katalog umum netral tanpa klaim personal
     if (analysis == null) {
-      return uniqueProducts.map((prod) {
+      final indexedNeutral = <Map<String, dynamic>>[];
+      for (int idx = 0; idx < uniqueProducts.length; idx++) {
+        final prod = uniqueProducts[idx];
+        final shades = (prod['allShades'] as List? ?? const [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        final defaultShadeName = (prod['shade'] ?? '').toString();
+        Map<String, dynamic>? activeShade;
+        if (shades.isNotEmpty) {
+          activeShade = shades.firstWhere(
+            (s) => (s['name'] ?? '').toString() == defaultShadeName,
+            orElse: () => shades.first,
+          );
+        }
+        final activeShadeImg =
+            (activeShade?['imageUrl'] ?? activeShade?['shade_image_url'] ?? '')
+                .toString()
+                .trim();
+
         prod['isPersonalized'] = false;
         prod['matchScore'] = null;
         prod['whyMatch'] = '';
-        return prod;
-      }).toList();
+        if (isValidHttpImageUrl(activeShadeImg)) {
+          prod['shadeImageUrl'] = activeShadeImg;
+        } else {
+          prod.remove('shadeImageUrl');
+        }
+
+        indexedNeutral.add({
+          'originalIndex': idx,
+          'shadeImgCount': countVerifiedShadeImages(prod),
+          'hasParentImg': isValidHttpImageUrl(prod['imageName']),
+          'product': prod,
+        });
+      }
+
+      indexedNeutral.sort((a, b) {
+        final aCount = a['shadeImgCount'] as int;
+        final bCount = b['shadeImgCount'] as int;
+        final hasShadeCmp = (bCount > 0 ? 1 : 0).compareTo(aCount > 0 ? 1 : 0);
+        if (hasShadeCmp != 0) return hasShadeCmp;
+        final countCmp = bCount.compareTo(aCount);
+        if (countCmp != 0) return countCmp;
+        final parentCmp = ((b['hasParentImg'] as bool) ? 1 : 0)
+            .compareTo((a['hasParentImg'] as bool) ? 1 : 0);
+        if (parentCmp != 0) return parentCmp;
+        return (a['originalIndex'] as int).compareTo(b['originalIndex'] as int);
+      });
+
+      return indexedNeutral
+          .map((e) => e['product'] as Map<String, dynamic>)
+          .toList();
     }
 
     // State B: Sudah ada analisis -> scoring deterministik +3/+2/+2 & pilih shade terbaik
@@ -113,7 +198,14 @@ class ProductMatchingHelper {
       if (shades.isNotEmpty) {
         for (final shade in shades) {
           final score = scoreShadeForAnalysis(shade, analysis);
-          if (score > bestScore) {
+          final shadeHasImg =
+              isValidHttpImageUrl(shade['imageUrl'] ?? shade['shade_image_url']);
+          final bestHasImg = bestShadeObj != null &&
+              isValidHttpImageUrl(
+                bestShadeObj['imageUrl'] ?? bestShadeObj['shade_image_url'],
+              );
+          if (score > bestScore ||
+              (score == bestScore && shadeHasImg && !bestHasImg)) {
             bestScore = score;
             bestShadeObj = shade;
             final sName = (shade['name'] ?? '').toString();
@@ -127,13 +219,23 @@ class ProductMatchingHelper {
 
       final effectiveScore = bestScore < 0 ? 0 : bestScore;
       prod['shade'] = bestShadeName;
+      prod['recommendedShade'] = bestShadeName;
       prod['shadeHex'] = bestShadeHex;
       if (bestShadeObj?['id'] != null) {
         prod['shadeId'] = bestShadeObj!['id'].toString();
       }
+      final bestShadeImg =
+          (bestShadeObj?['imageUrl'] ?? bestShadeObj?['shade_image_url'] ?? '')
+              .toString()
+              .trim();
+      if (isValidHttpImageUrl(bestShadeImg)) {
+        prod['shadeImageUrl'] = bestShadeImg;
+      } else {
+        prod.remove('shadeImageUrl');
+      }
       prod['matchScore'] = effectiveScore;
       prod['isPersonalized'] = true;
-      prod['whyMatch'] = _buildWhyMatchText(
+      prod['whyMatch'] = buildWhyMatchForShade(
         shadeName: bestShadeName,
         shade: bestShadeObj,
         analysis: analysis,
@@ -143,6 +245,8 @@ class ProductMatchingHelper {
       indexedScored.add({
         'originalIndex': idx,
         'score': effectiveScore,
+        'shadeImgCount': countVerifiedShadeImages(prod),
+        'hasParentImg': isValidHttpImageUrl(prod['imageName']),
         'product': prod,
       });
     }
@@ -150,6 +254,15 @@ class ProductMatchingHelper {
     indexedScored.sort((a, b) {
       final scoreCmp = (b['score'] as int).compareTo(a['score'] as int);
       if (scoreCmp != 0) return scoreCmp;
+      final aCount = a['shadeImgCount'] as int;
+      final bCount = b['shadeImgCount'] as int;
+      final hasShadeCmp = (bCount > 0 ? 1 : 0).compareTo(aCount > 0 ? 1 : 0);
+      if (hasShadeCmp != 0) return hasShadeCmp;
+      final countCmp = bCount.compareTo(aCount);
+      if (countCmp != 0) return countCmp;
+      final parentCmp = ((b['hasParentImg'] as bool) ? 1 : 0)
+          .compareTo((a['hasParentImg'] as bool) ? 1 : 0);
+      if (parentCmp != 0) return parentCmp;
       return (a['originalIndex'] as int).compareTo(b['originalIndex'] as int);
     });
 
@@ -158,13 +271,16 @@ class ProductMatchingHelper {
         .toList();
   }
 
-  static String _buildWhyMatchText({
+  /// Membangun penjelasan kecocokan dinamis untuk satu shade terhadap [analysis].
+  static String buildWhyMatchForShade({
     required String shadeName,
     required Map<String, dynamic>? shade,
     required AnalysisResultModel analysis,
-    required int score,
+    int? score,
   }) {
-    if (score <= 0) {
+    final resolvedScore =
+        score ?? (shade != null ? scoreShadeForAnalysis(shade, analysis) : 0);
+    if (resolvedScore <= 0) {
       return 'Shade $shadeName merupakan pilihan varian dari produk ini. Cek variasi shade lain yang tersedia jika ingin menyesuaikan lebih lanjut.';
     }
 
@@ -193,6 +309,6 @@ class ProductMatchingHelper {
       return 'Shade $shadeName dipilih sebagai kecocokan terbaik untuk karakter kulit ${analysis.skinTone} dengan undertone ${analysis.undertone}.';
     }
 
-    return 'Shade $shadeName paling selaras dengan ${reasons.join(', ')} (Skor kecocokan: $score/7).';
+    return 'Shade $shadeName paling selaras dengan ${reasons.join(', ')} (Skor kecocokan: $resolvedScore/7).';
   }
 }

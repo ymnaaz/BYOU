@@ -1,9 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:cocokin/backend/analysis_controller.dart';
-import 'package:cocokin/backend/database_helper.dart';
 import 'package:cocokin/halaman/detail_riwayat_page.dart';
 import 'package:cocokin/halaman/rekomendasi_page.dart';
 import 'package:cocokin/halaman/riwayat_page.dart';
@@ -134,43 +132,6 @@ void main() {
       expect(session.photoUrl, contains('anl_supa_42.jpg'));
       expect(session.createdAt, isNot('Baru saja'));
       expect(session.userId, '7');
-    });
-
-    test('AnalysisController menjamin idempotensi POST /api/history dan isolasi pengguna pada GET /api/history', () {
-      final dbFile = File('${tempDir.path}/backend_db.json');
-      dbFile.writeAsStringSync('{"users":[],"analysis_history":[],"products":[]}');
-      final dbHelper = DatabaseHelper(dbPath: dbFile.path);
-      final controller = AnalysisController(dbHelper);
-
-      final payload = {
-        'analysisId': 'anl_backend_1',
-        'email': 'alice@gmail.com',
-        'skinTone': 'Light',
-        'undertone': 'Cool',
-        'personalColor': 'Cool Summer',
-        'photoUrl': 'https://example.com/alice_1.jpg',
-      };
-
-      // Simpan pertama -> 201 Created
-      final r1 = controller.handleSaveHistory(payload);
-      expect(r1['statusCode'], HttpStatus.created);
-      expect((r1['data'] as Map)['alreadyExisted'], isFalse);
-
-      // Simpan ulang 5x dengan analysisId yang sama -> tetap 1 record
-      for (int i = 0; i < 5; i++) {
-        final rDup = controller.handleSaveHistory(payload);
-        expect(rDup['statusCode'], HttpStatus.ok);
-        expect((rDup['data'] as Map)['alreadyExisted'], isTrue);
-      }
-      expect(dbHelper.getHistory().length, 1);
-
-      // Isolasi pengguna: Bob yang belum punya riwayat HARUS mendapat list kosong (bukan riwayat Alice!)
-      final bobHist = controller.handleGetHistory('bob@gmail.com');
-      expect((bobHist['data'] as Map)['total'], 0);
-      expect(((bobHist['data'] as Map)['history'] as List), isEmpty);
-
-      final aliceHist = controller.handleGetHistory('alice@gmail.com');
-      expect((aliceHist['data'] as Map)['total'], 1);
     });
   });
 

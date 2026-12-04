@@ -1,8 +1,6 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:cocokin/backend/analysis_controller.dart';
-import 'package:cocokin/backend/database_helper.dart';
 import 'package:cocokin/halaman/detail_produk_page.dart';
 import 'package:cocokin/halaman/rekomendasi_page.dart';
 import 'package:cocokin/halaman/riwayat_page.dart';
@@ -291,29 +289,6 @@ void main() {
         'anl_old',
       );
       expect(AnalysisHistoryStore.deleteSession(email, 'tidak_ada'), isFalse);
-    });
-
-    test('AnalysisController.handleDeleteHistory menghapus berdasarkan analysisId dan mengembalikan 404 jika tidak ada', () {
-      final dbFile = File('${tempDir.path}/del_db.json');
-      dbFile.writeAsStringSync('{"users":[],"analysis_history":[],"products":[]}');
-      final dbHelper = DatabaseHelper(dbPath: dbFile.path);
-      final controller = AnalysisController(dbHelper);
-
-      controller.handleSaveHistory({
-        'analysisId': 'anl_backend_del',
-        'email': 'yumna@gmail.com',
-        'skinTone': 'Medium',
-        'undertone': 'Warm',
-        'personalColor': 'Warm Autumn',
-      });
-      expect(dbHelper.getHistory().length, 1);
-
-      final delOk = controller.handleDeleteHistory('anl_backend_del');
-      expect(delOk['statusCode'], HttpStatus.ok);
-      expect(dbHelper.getHistory(), isEmpty);
-
-      final delMissing = controller.handleDeleteHistory('anl_backend_del');
-      expect(delMissing['statusCode'], HttpStatus.notFound);
     });
 
     testWidgets('RiwayatPage menampilkan banner Gunakan Hasil Analisis Terbaru dan konfirmasi hapus riwayat', (tester) async {

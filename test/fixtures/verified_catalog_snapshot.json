@@ -1,0 +1,2401 @@
+[
+    {
+        "id":  "1637939e-ac5f-4c51-b9a2-83a85ea4883c",
+        "legacy_id":  101,
+        "name":  "Emina Glow All Day Liquid Blush",
+        "brand":  "Emina",
+        "category":  "Blush",
+        "product_type":  "blush",
+        "description":  "Liquid blush ringan tahan lama memberikan rona segar bercahaya alami sepanjang hari.",
+        "price":  38400,
+        "shopee_url":  "https://id.shp.ee/Jt1QFZyr",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Emina%20Glow%20All%20Day%20Liquid%20Blush",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/Airy_Liquid_Blush-41.jpg",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "e6b8ae1e-cc85-4f9a-8859-55bb0055cc79",
+                           "name":  "01 Mauve Cloud",
+                           "color_hex":  "#C48A96",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "7f4d7e1b-a8c2-4bf2-a087-6f278f440298",
+                           "name":  "02 Pink Glace",
+                           "color_hex":  "#E5989B",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "fe243292-08cf-4254-b3f1-f0c6b15b45ed",
+                           "name":  "03 Rosy Creme",
+                           "color_hex":  "#D88A8A",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "aac44509-3576-4a88-b154-8cd4c4ea8401",
+                           "name":  "04 Berry Beat",
+                           "color_hex":  "#9C3D61",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "b7b7cefb-78fa-49c7-a034-8d59f530a5aa",
+                           "name":  "05 Coral Pop",
+                           "color_hex":  "#E2725B",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring, Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "6a23f51f-966b-4bac-85e0-673e416f89f9",
+                           "name":  "06 Nude Bloom",
+                           "color_hex":  "#C98A72",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  6
+                       }
+                   ]
+    },
+    {
+        "id":  "cc915f8f-735b-4cdf-bd5d-0f1e2d7c1a12",
+        "legacy_id":  102,
+        "name":  "Emina Cheek Lit Pressed Blush",
+        "brand":  "Emina",
+        "category":  "Blush",
+        "product_type":  "blush",
+        "description":  "Blush padat bertekstur halus dengan pigmentasi buildable untuk rona pipi segar.",
+        "price":  46500,
+        "shopee_url":  "https://id.shp.ee/mEbEojDG",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Emina%20Cheek%20Lit%20Pressed%20Blush",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/PDP_030_Angled_Contour_-_Blush_Brush.jpg",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "35f8ca61-009d-4c68-972c-985375264548",
+                           "name":  "01 Violet Berry",
+                           "color_hex":  "#9F496E",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "11c420aa-6a88-4340-8173-36f64dde9d16",
+                           "name":  "02 Cotton Candy",
+                           "color_hex":  "#F7A8B8",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "9bee5924-7ffd-42b2-bb94-61c5af4edfc8",
+                           "name":  "03 Cherry Blossoms",
+                           "color_hex":  "#EE828E",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Cool Summer, Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "9fb3c43d-92b2-4b0f-bac3-76bc8910edb4",
+                           "name":  "04 Sugarcone",
+                           "color_hex":  "#EAA27C",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "8d9d28a4-c428-4720-8f83-d9eecd7f436f",
+                           "name":  "05 Bittersweet",
+                           "color_hex":  "#C46B55",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "0cbed98c-e8dd-42fa-9672-8df37325f108",
+                           "name":  "06 Marshmallow Candy",
+                           "color_hex":  "#F29F8D",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  6
+                       }
+                   ]
+    },
+    {
+        "id":  "04c97c7f-5dad-458a-98a5-500f97aaa0d9",
+        "legacy_id":  103,
+        "name":  "Emina Glosszilla Lightweight Lip Jelly Vinyl",
+        "brand":  "Emina",
+        "category":  "Lip Product",
+        "product_type":  "lip",
+        "description":  "Lip vinyl ringan dengan kilau juicy jelly tahan lama tanpa rasa lengket.",
+        "price":  54096,
+        "shopee_url":  "https://id.shp.ee/2wBgH8rJ",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Emina%20Glosszilla%20Lightweight%20Lip%20Jelly%20Vinyl",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/EMI-LPG-00172.001_gr_%282%29_.png",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "dcc121f3-3960-4cbe-905a-b071020d0fbe",
+                           "name":  "01 Redwood",
+                           "color_hex":  "#8A3324",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "f6c84076-ec2f-4da1-bb96-f7f3f29e71de",
+                           "name":  "02 Tangerine",
+                           "color_hex":  "#E05A36",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "ed01152c-f0cb-49b0-8f32-331ca72d95d6",
+                           "name":  "03 Peach Chill",
+                           "color_hex":  "#DD7964",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring, Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "c5052af3-9a1a-46a6-8c8c-90ec26756890",
+                           "name":  "04 Giving Mocca",
+                           "color_hex":  "#834F44",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "730ec203-9a5d-4af5-889e-5333c833c639",
+                           "name":  "05 Demure Petal",
+                           "color_hex":  "#C77977",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Spring, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "4b67871b-bdb5-45ff-8fa3-bffdd9e07b75",
+                           "name":  "06 Rosy Era",
+                           "color_hex":  "#BD586C",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  6
+                       },
+                       {
+                           "id":  "1bc34824-ce39-415f-adad-17599eab4159",
+                           "name":  "07 Pink Aesthetic",
+                           "color_hex":  "#CE4978",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  7
+                       },
+                       {
+                           "id":  "3f7a22fc-15c9-4060-a191-aae0b6b9f455",
+                           "name":  "08 Mauve Math",
+                           "color_hex":  "#7E4255",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  8
+                       },
+                       {
+                           "id":  "7d2ab2f0-b019-4071-b1c2-83ef8f7b9d5c",
+                           "name":  "Ombre Cool Tone",
+                           "color_hex":  "#9C335B",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  9
+                       },
+                       {
+                           "id":  "2f70bf5d-4a28-4100-8deb-7ab813f7c2e1",
+                           "name":  "Ombre Warm Tone",
+                           "color_hex":  "#B8452D",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn, Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  10
+                       },
+                       {
+                           "id":  "a2bb5946-25ac-4fde-b7db-11f4bbe8a413",
+                           "name":  "Ombre Viral",
+                           "color_hex":  "#A84C42",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Warm Spring, Cool Summer, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  11
+                       },
+                       {
+                           "id":  "7f33a589-05dc-48f3-bd8c-79cab09990b4",
+                           "name":  "It Girl Ombre",
+                           "color_hex":  "#914349",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  12
+                       }
+                   ]
+    },
+    {
+        "id":  "7a1aa330-cd0d-4632-8b95-843caaf647a1",
+        "legacy_id":  104,
+        "name":  "Emina Fresh Drop Tint",
+        "brand":  "Emina",
+        "category":  "Lip Product",
+        "product_type":  "lip",
+        "description":  "Lip tint berair yang menyegarkan dengan warna pigmented dan hidrasi tahan seharian.",
+        "price":  50000,
+        "shopee_url":  "https://id.shp.ee/Mft2CRSd",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Emina%20Fresh%20Drop%20Tint",
+        "image_url":  "https://guardianindonesia.co.id/media/catalog/product/14/3129781~1_20260807110954_2399.png?format=jpeg",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "f8bb62f7-786b-4caf-98c5-efb50ae34e66",
+                           "name":  "01 Ruby Diva",
+                           "color_hex":  "#9B1B30",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "57dd55db-e8fe-45f2-8f20-5a197c0f005c",
+                           "name":  "02 Cherry Tale",
+                           "color_hex":  "#BA283F",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "c3b73639-f2c1-4a84-bcfb-1570e1b842e6",
+                           "name":  "03 Shocking Peach",
+                           "color_hex":  "#E86658",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "9d841a77-034c-4076-b00c-7066812d394a",
+                           "name":  "04 Pinkie Swear",
+                           "color_hex":  "#DB5A7C",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "a07beebd-f695-4ad4-8915-5bedd3f642ec",
+                           "name":  "05 Coral Homie",
+                           "color_hex":  "#D65745",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring, Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "1267dec0-72c8-49b8-a8da-0826939b7d53",
+                           "name":  "06 Petal Charm",
+                           "color_hex":  "#A64B44",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  6
+                       }
+                   ]
+    },
+    {
+        "id":  "0a145fcb-06a8-4d28-9d65-1a12ca8349bc",
+        "legacy_id":  105,
+        "name":  "Wardah Colorfit Velvet Powder Foundation",
+        "brand":  "Wardah",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Kombinasi foundation dan bedak dengan SkinMatch Technology yang menyatu sempurna.",
+        "price":  68500,
+        "shopee_url":  "https://id.shp.ee/3YoQHi6i",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Wardah%20Colorfit%20Velvet%20Powder%20Foundation",
+        "image_url":  "https://d2jlkn4m127vak.cloudfront.net/medias/products/thumbnail-1648121352.png",
+        "image_status":  "VERIFIED_OFFICIAL",
+        "shades":  [
+                       {
+                           "id":  "64613020-bd46-45eb-86a8-900b81359a46",
+                           "name":  "11C Pink Fair",
+                           "color_hex":  "#F4D4C5",
+                           "skin_tone":  "Light",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "82e9fcb1-2fd0-4003-8c30-db5662f5cfe6",
+                           "name":  "21C Shell",
+                           "color_hex":  "#ECC5B4",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "7944fa2e-b1da-4a41-bef7-0ff4c8da6255",
+                           "name":  "22N Light Ivory",
+                           "color_hex":  "#E9CDB7",
+                           "skin_tone":  "Light",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Spring, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "e467abd5-12c1-44d7-8d46-c59825d09d54",
+                           "name":  "23W Warm Ivory",
+                           "color_hex":  "#E3BF9E",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring, Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "7f279982-4bda-4ce2-96a1-cc8efbeb7b5e",
+                           "name":  "31W Creme Beige",
+                           "color_hex":  "#DCB391",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "73787d6c-020a-442e-a23b-8892363610fe",
+                           "name":  "32N Neutral Beige",
+                           "color_hex":  "#D8B191",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  6
+                       },
+                       {
+                           "id":  "8a252ec6-6662-4a04-9fd1-103f6a193b8c",
+                           "name":  "33W Olive Beige",
+                           "color_hex":  "#CBA27E",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  7
+                       },
+                       {
+                           "id":  "d0bdf8ef-cc0c-438b-ab35-f8101254fe23",
+                           "name":  "41W Olive Sand",
+                           "color_hex":  "#BF9570",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  8
+                       },
+                       {
+                           "id":  "fb60426c-a0b0-48bb-bd45-b4349f820f67",
+                           "name":  "42N Neutral Sand",
+                           "color_hex":  "#B9906F",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  9
+                       },
+                       {
+                           "id":  "c385f27d-833f-4b52-880b-6a60c984ffe5",
+                           "name":  "43W Golden Sand",
+                           "color_hex":  "#AF845D",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  10
+                       },
+                       {
+                           "id":  "bbfc0691-061a-46ba-b3b7-44723440aa8d",
+                           "name":  "52N Almond",
+                           "color_hex":  "#9C6F4F",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  11
+                       }
+                   ]
+    },
+    {
+        "id":  "9397eed0-93a9-4dcd-9b6e-e1b9855ad5b7",
+        "legacy_id":  106,
+        "name":  "Wardah Lightening Fresh BB Tint",
+        "brand":  "Wardah",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "BB Tint ringan dengan coverage natural dan perlindungan optimal untuk kulit glowing cerah.",
+        "price":  35950,
+        "shopee_url":  "https://id.shp.ee/PyqUuG33",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Wardah%20Lightening%20Fresh%20BB%20Tint",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/SKC-FMA-00189.001_dvbg_%282%29_.png",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "998cf66b-cf2c-4c75-9d73-aecdeaf19047",
+                           "name":  "01 Neutral Fair",
+                           "color_hex":  "#F3D5C3",
+                           "skin_tone":  "Light",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Spring, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "a9557a28-5ffd-4e2d-aaf9-d67a88de098f",
+                           "name":  "02 Light Ivory",
+                           "color_hex":  "#E8C5A8",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring, Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "c77ce6d8-5723-400e-8e56-36add71c765f",
+                           "name":  "03 Warm Ivory",
+                           "color_hex":  "#DCB695",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "903009c3-7398-4701-857a-9434b7ae73b0",
+                           "name":  "04 Natural Beige",
+                           "color_hex":  "#CCA380",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       }
+                   ]
+    },
+    {
+        "id":  "fb4ae3e7-333a-4ebc-8fdc-0a9eb24bfcd9",
+        "legacy_id":  107,
+        "name":  "Wardah Colorfit 5D Blur Cloud Cushion",
+        "brand":  "Wardah",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Cushion bertekstur seringan awan dengan efek pori tersamarkan seketika hingga 18 jam.",
+        "price":  159000,
+        "shopee_url":  "https://id.shp.ee/CScANT6i",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Wardah%20Colorfit%205D%20Blur%20Cloud%20Cushion",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/WAR-BCC-00241.001_a_%281%29_.png",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "f0d58949-03ea-4da8-a2ae-6bf9c55ccd53",
+                           "name":  "11C Pink Fair",
+                           "color_hex":  "#F4D4C5",
+                           "skin_tone":  "Light",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "207ba234-8a15-49ca-a6b6-7c1e51a62a3f",
+                           "name":  "21C Shell",
+                           "color_hex":  "#ECC5B4",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "7028f0f6-7673-424e-b0b8-cd70917860d3",
+                           "name":  "21W Linen",
+                           "color_hex":  "#E9C8A8",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "d5559402-17bf-4a9b-b0a7-28e284cd4e90",
+                           "name":  "22N Light Ivory",
+                           "color_hex":  "#E9CDB7",
+                           "skin_tone":  "Light",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Spring, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "dcc1791b-cfc3-4e19-be9d-e9ce697b4900",
+                           "name":  "23W Warm Ivory",
+                           "color_hex":  "#E3BF9E",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring, Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "20599e65-3b61-47f5-8cea-f8cfbbbda520",
+                           "name":  "31W Creme Beige",
+                           "color_hex":  "#DCB391",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  6
+                       },
+                       {
+                           "id":  "23fb21e8-52ac-4faa-8a92-b27363f0b632",
+                           "name":  "32N Neutral Beige",
+                           "color_hex":  "#D8B191",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  7
+                       },
+                       {
+                           "id":  "5a1e567a-6f53-4af2-97a4-9f6a3271652c",
+                           "name":  "33W Olive Beige",
+                           "color_hex":  "#CBA27E",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  8
+                       },
+                       {
+                           "id":  "80f7a671-d16f-4d1d-90de-fcf4961cc9fe",
+                           "name":  "41W Olive Sand",
+                           "color_hex":  "#BF9570",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  9
+                       },
+                       {
+                           "id":  "4efda6a9-8ea1-48bb-a952-e00ba53e3343",
+                           "name":  "42N Neutral Sand",
+                           "color_hex":  "#B9906F",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  10
+                       },
+                       {
+                           "id":  "f1f43777-e26e-40ec-a5e4-ff656c760d60",
+                           "name":  "43W Golden Sand",
+                           "color_hex":  "#AF845D",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  11
+                       },
+                       {
+                           "id":  "3dcf155e-b83a-426c-8f81-592a3e3edb80",
+                           "name":  "52N Almond",
+                           "color_hex":  "#9C6F4F",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  12
+                       }
+                   ]
+    },
+    {
+        "id":  "b27da4d6-e753-49d6-8d70-2997dca95c24",
+        "legacy_id":  108,
+        "name":  "Wardah Colorfit Perfect Glow Cushion",
+        "brand":  "Wardah",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Cushion radiant finish dengan glow alami sehat tanpa kilap minyak berlebih.",
+        "price":  159000,
+        "shopee_url":  "https://id.shp.ee/CScANT6i",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Wardah%20Colorfit%20Perfect%20Glow%20Cushion",
+        "image_url":  "https://d2jlkn4m127vak.cloudfront.net/medias/products/thumbnail-1647332345.png",
+        "image_status":  "VERIFIED_OFFICIAL",
+        "shades":  [
+                       {
+                           "id":  "130b018d-a2e6-4417-8bf6-00cbb8c0d14a",
+                           "name":  "11C Pink Fair",
+                           "color_hex":  "#F4D4C5",
+                           "skin_tone":  "Light",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "41694295-3b55-4578-8cbe-7265f8f21877",
+                           "name":  "21C Shell",
+                           "color_hex":  "#ECC5B4",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "71cdc6ab-e24a-4c17-86ae-efb5b76b6618",
+                           "name":  "21W Linen",
+                           "color_hex":  "#E9C8A8",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "d3034d11-b04e-4e67-8475-7fea5bdbc544",
+                           "name":  "22N Light Ivory",
+                           "color_hex":  "#E9CDB7",
+                           "skin_tone":  "Light",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Spring, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "877ac07d-b1d4-4cdd-8cae-c51730d5c338",
+                           "name":  "23W Warm Beige",
+                           "color_hex":  "#E0BC9A",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "a4e89ccd-b351-49d8-88ee-3306af7183b9",
+                           "name":  "31C Parfait",
+                           "color_hex":  "#DCAE9E",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  6
+                       },
+                       {
+                           "id":  "933d9901-9562-4512-b113-5a4124dccb7a",
+                           "name":  "31W Creme Beige",
+                           "color_hex":  "#DCB391",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  7
+                       },
+                       {
+                           "id":  "7ce18f00-a895-43c8-be48-37aa0782ba3a",
+                           "name":  "32N Neutral Beige",
+                           "color_hex":  "#D8B191",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  8
+                       },
+                       {
+                           "id":  "c29ba7d6-2d25-46f1-8113-7df1c4c80697",
+                           "name":  "33W Olive Beige",
+                           "color_hex":  "#CBA27E",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  9
+                       },
+                       {
+                           "id":  "8fecdcbd-ec7a-47bd-9cd0-89f517db5878",
+                           "name":  "34W Honey",
+                           "color_hex":  "#C49871",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  10
+                       },
+                       {
+                           "id":  "b5fd8bf5-ed21-4a29-a044-eff467808069",
+                           "name":  "41W Olive Sand",
+                           "color_hex":  "#BF9570",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  11
+                       },
+                       {
+                           "id":  "5eee0434-9c8b-4b6e-830f-2a87033ee4b3",
+                           "name":  "42N Neutral Sand",
+                           "color_hex":  "#B9906F",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  12
+                       },
+                       {
+                           "id":  "5ed6236f-f99d-4c35-96e9-57a58e4252d8",
+                           "name":  "43W Golden Sand",
+                           "color_hex":  "#AF845D",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  13
+                       },
+                       {
+                           "id":  "bcc79518-233e-459d-871c-d35f69d6c352",
+                           "name":  "52N Almond",
+                           "color_hex":  "#9C6F4F",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  14
+                       }
+                   ]
+    },
+    {
+        "id":  "d440630a-b099-4370-ba48-40d954f27e16",
+        "legacy_id":  109,
+        "name":  "Wardah Colorfit HD Blurify Loose Powder",
+        "brand":  "Wardah",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Bedak tabur halus dengan oil control tinggi dan efek soft-focus blur pori-pori.",
+        "price":  82500,
+        "shopee_url":  "https://id.shp.ee/fy3aYWc9",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Wardah%20Colorfit%20HD%20Blurify%20Loose%20Powder",
+        "image_url":  "https://d2jlkn4m127vak.cloudfront.net/medias/products/thumbnail-1648121546.png",
+        "image_status":  "VERIFIED_OFFICIAL",
+        "shades":  [
+                       {
+                           "id":  "b0c576e0-41b2-4268-a311-8dba139aad95",
+                           "name":  "00 Translucent",
+                           "color_hex":  "#FFFFFF",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Warm Spring, Cool Summer, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "f7dfd3fa-462e-45a0-9251-21da880547ae",
+                           "name":  "22N Light Ivory",
+                           "color_hex":  "#E9CDB7",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Spring, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "dbab9b34-8e3e-4029-b5c4-42108176f3b3",
+                           "name":  "23W Warm Ivory",
+                           "color_hex":  "#E3BF9E",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring, Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "335eff1d-8ed2-4b3d-aa1a-9511d1165655",
+                           "name":  "32N Neutral Beige",
+                           "color_hex":  "#D8B191",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "10cf732a-6af0-4453-9e77-449ae53845d3",
+                           "name":  "43W Golden Sand",
+                           "color_hex":  "#AF845D",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  5
+                       }
+                   ]
+    },
+    {
+        "id":  "88abfb07-bab8-4b75-8922-d807d1ed57c1",
+        "legacy_id":  110,
+        "name":  "Wardah Exclusive Eyeshadow Palette",
+        "brand":  "Wardah",
+        "category":  "Eye Makeup",
+        "product_type":  "eyeshadow",
+        "description":  "Kombinasi warna eyeshadow pigmented matte dan shimmer yang mudah dibaurkan.",
+        "price":  102505,
+        "shopee_url":  "https://id.shp.ee/z4fiBdt4",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Wardah%20Exclusive%20Eyeshadow%20Palette",
+        "image_url":  "https://d2jlkn4m127vak.cloudfront.net/medias/products/thumbnail-1648545788.png",
+        "image_status":  "VERIFIED_OFFICIAL",
+        "shades":  [
+                       {
+                           "id":  "63b535f6-3767-4c0c-9e06-250fbea21213",
+                           "name":  "01 Sunset Brown",
+                           "color_hex":  "#A05C38",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn, Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "65f305fc-25a9-4962-9991-6ab3156605aa",
+                           "name":  "02 Rose Glow",
+                           "color_hex":  "#BF6778",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       }
+                   ]
+    },
+    {
+        "id":  "24ce9ec9-3a2d-428a-833c-b7df4d8ca11c",
+        "legacy_id":  111,
+        "name":  "Wardah Glasting Liquid Lip",
+        "brand":  "Wardah",
+        "category":  "Lip Product",
+        "product_type":  "lip",
+        "description":  "Lip coat berteknologi glass finish transferproof dengan kilau kaca menawan.",
+        "price":  97000,
+        "shopee_url":  "https://id.shp.ee/uEPMcZK6",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Wardah%20Glasting%20Liquid%20Lip",
+        "image_url":  "https://guardianindonesia.co.id/media/catalog/product/78/3121131~1_20260226153649_4405.jpg?optimize=high\u0026bg-color=255,255,255\u0026fit=bounds\u0026height=\u0026width=",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "c58a334b-b0fa-4ce3-9bc2-ab08d66d8af8",
+                           "name":  "01 Caramel Coat",
+                           "color_hex":  "#BC6C4F",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn, Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "9105213f-07cc-4c83-a2de-d62f4ac7934c",
+                           "name":  "02 Peach Polish",
+                           "color_hex":  "#DD7E67",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "3b999b74-030b-40db-b0e6-85fc4ae6648f",
+                           "name":  "03 Dazzle Maple",
+                           "color_hex":  "#9F4A34",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "4897539e-cede-47f6-8d5e-8cf731d588f7",
+                           "name":  "04 Rosewood Radiance",
+                           "color_hex":  "#AC5754",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "3cdfc94f-9177-4d63-800e-9aebdb7b2d58",
+                           "name":  "05 Glazing Berry",
+                           "color_hex":  "#7F2F43",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "e38d21b7-17d7-4521-a3b1-d43c6d6f0438",
+                           "name":  "06 Ruby Sparks",
+                           "color_hex":  "#A02534",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  6
+                       },
+                       {
+                           "id":  "dd097ed1-0d9b-4061-9c03-0c30c3d1338e",
+                           "name":  "07 Rouge Flare",
+                           "color_hex":  "#B23A2B",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  7
+                       },
+                       {
+                           "id":  "a835102b-322e-4d39-9ffc-aaede843c6e5",
+                           "name":  "08 Plush Pome",
+                           "color_hex":  "#AD3B54",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  8
+                       },
+                       {
+                           "id":  "f4dbabdf-24bc-44ea-ba50-5f14efd78729",
+                           "name":  "09 Fudgy Toffee",
+                           "color_hex":  "#7D473B",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  9
+                       },
+                       {
+                           "id":  "8d347ed9-2605-4058-a61d-4f924e42f5d3",
+                           "name":  "10 Ombre Sheen",
+                           "color_hex":  "#CC7566",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Spring, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  10
+                       },
+                       {
+                           "id":  "c36739ab-cc5f-44db-a445-ae6840c57a97",
+                           "name":  "11 Petal Blush",
+                           "color_hex":  "#C56B77",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  11
+                       },
+                       {
+                           "id":  "16ba44b3-3b65-4c4f-9cc9-228ff6196892",
+                           "name":  "12 Shine Sorbet",
+                           "color_hex":  "#D1586F",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  12
+                       },
+                       {
+                           "id":  "65d3ed40-be0f-4777-8ea8-84381e7f0faa",
+                           "name":  "13 Pumpkin Drip",
+                           "color_hex":  "#C75D3C",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring, Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  13
+                       },
+                       {
+                           "id":  "746d6a3d-01b8-4663-a278-b8120c936457",
+                           "name":  "14 Latte Lacquer",
+                           "color_hex":  "#8A5344",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  14
+                       },
+                       {
+                           "id":  "aaadd4d2-bf5e-4822-8e89-e84a3de13438",
+                           "name":  "15 Blossom Veil",
+                           "color_hex":  "#C97A7B",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Spring, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  15
+                       },
+                       {
+                           "id":  "15998086-6058-4b9f-bbee-782272bb5d86",
+                           "name":  "18 Mauve Ripple",
+                           "color_hex":  "#884D5D",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  16
+                       }
+                   ]
+    },
+    {
+        "id":  "9aae545b-b8e8-402b-8cd3-be48a09418ca",
+        "legacy_id":  112,
+        "name":  "Wardah Staylock Lip Matte",
+        "brand":  "Wardah",
+        "category":  "Lip Product",
+        "product_type":  "lip",
+        "description":  "Lip matte ringan tahan transfer hingga 16 jam dengan rasa nyaman di bibir.",
+        "price":  89000,
+        "shopee_url":  "https://id.shp.ee/34xQG2ok",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Wardah%20Staylock%20Lip%20Matte",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/WAR-LCR-00290.001_a_%281%29_.png",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "2834fd0e-d79f-4c7e-83cc-f731c0fe5e1e",
+                           "name":  "01 Solenn",
+                           "color_hex":  "#A75F51",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "62cad9a8-d4bc-49f7-8335-67868af8957b",
+                           "name":  "02 Heather",
+                           "color_hex":  "#BA5F71",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "daf4a7e2-a5e0-487c-9a45-191ce08e1862",
+                           "name":  "03 Muse",
+                           "color_hex":  "#783547",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "acc31c09-5ca8-4ea4-9225-7382fe9ed285",
+                           "name":  "04 Auburnt",
+                           "color_hex":  "#8C3B2F",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "5bd63b5e-1370-4b6b-ad8b-cd1877089ec4",
+                           "name":  "05 Coral",
+                           "color_hex":  "#CE5F4B",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "da015053-f880-4a45-9181-dec9a8f512cb",
+                           "name":  "06 Pome",
+                           "color_hex":  "#98253A",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  6
+                       },
+                       {
+                           "id":  "dc8f3cc7-213b-4231-bb5c-689279ba3247",
+                           "name":  "07 Roselle",
+                           "color_hex":  "#B55365",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  7
+                       },
+                       {
+                           "id":  "daaf0f88-c02f-4429-aef3-293eedcea0bb",
+                           "name":  "08 Eterna",
+                           "color_hex":  "#86433C",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  8
+                       }
+                   ]
+    },
+    {
+        "id":  "cd1b8846-d3f7-4a19-8bcc-4c7c58deb457",
+        "legacy_id":  113,
+        "name":  "Wardah Moist Dew Tint",
+        "brand":  "Wardah",
+        "category":  "Lip Product",
+        "product_type":  "lip",
+        "description":  "Lip tint berformula dewy melembapkan bibir kering dengan rona bibir sehat plum.",
+        "price":  62990,
+        "shopee_url":  "https://id.shp.ee/66Z4fa4L",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Wardah%20Moist%20Dew%20Tint",
+        "image_url":  "https://guardianindonesia.co.id/media/catalog/product/74/3122963~1_20260710182349_4041.jpg?optimize=high\u0026bg-color=255,255,255\u0026fit=bounds\u0026height=\u0026width=",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "9750f4d8-ec9a-4a66-8e4f-ea11ab1b2648",
+                           "name":  "01 Rosemilk Parfait",
+                           "color_hex":  "#C77A7C",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Cool Summer, Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "87b62ca3-8567-43cc-bdcd-c2e208e4953e",
+                           "name":  "02 Pink Lemonade",
+                           "color_hex":  "#DE6881",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "cf77d127-bd26-47fe-bbb7-e6de8f83f7d7",
+                           "name":  "03 Peach CrÃ¨me",
+                           "color_hex":  "#E07560",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring, Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "b1c54797-29a7-4caa-aa27-46a235d53835",
+                           "name":  "04 Caramel Brulee",
+                           "color_hex":  "#9C5845",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "5e4cf858-3ffb-40ea-9701-9b2566e2e2aa",
+                           "name":  "05 Cocoa Melt",
+                           "color_hex":  "#7D463B",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "3ab66b29-b7e4-4837-ad0b-7e7d996f2133",
+                           "name":  "06 Cherry Gelato",
+                           "color_hex":  "#A92437",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  6
+                       },
+                       {
+                           "id":  "fd523de2-04d2-44fe-8ff5-af26f231410e",
+                           "name":  "07 Plum Sorbet",
+                           "color_hex":  "#782C40",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  7
+                       },
+                       {
+                           "id":  "8becb1ae-2a68-48b1-979b-4e763bd25f4f",
+                           "name":  "08 Mulberry Shake",
+                           "color_hex":  "#6F3446",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  8
+                       }
+                   ]
+    },
+    {
+        "id":  "9840080a-f0c5-45fa-80c9-070355e4fba5",
+        "legacy_id":  114,
+        "name":  "Studio Tropik Foundcealer 2 in 1 Foundation \u0026 Concealer",
+        "brand":  "Studio Tropik",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Formula 2-in-1 hybrid alas bedak sekaligus concealer dengan coverage tinggi.",
+        "price":  153000,
+        "shopee_url":  "https://id.shp.ee/hc5jnvj3",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Studio%20Tropik%20Foundcealer",
+        "image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/PDP_FOUNDCEALER.png?v=1782142404",
+        "image_status":  "VERIFIED_OFFICIAL",
+        "shades":  [
+                       {
+                           "id":  "620fe58c-1c03-49b8-8a77-ff9c4a7f2060",
+                           "name":  "N00",
+                           "color_hex":  "#F7E1D2",
+                           "skin_tone":  "Light",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Cool Summer, Warm Spring",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer_N00_77194ce1-cf3b-4652-aff6-124518a88530.jpg?v=1746689896",
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "6d203f7c-0d42-4e0b-865d-5def96283aed",
+                           "name":  "NC01",
+                           "color_hex":  "#F2D7C2",
+                           "skin_tone":  "Light",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer_NC01_2695d582-39c5-4168-84fb-1f2c5cfe131e.jpg?v=1746689896",
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "280d6953-f707-48c0-b73f-c6f5d16b1872",
+                           "name":  "N01",
+                           "color_hex":  "#EED2BA",
+                           "skin_tone":  "Light",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Cool Summer, Warm Spring",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-01_16bc29f3-6691-4278-80df-6760e7517dec.jpg?v=1746689896",
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "1dbbad83-aecd-43ba-9aa6-c801f0a2ff3e",
+                           "name":  "N02",
+                           "color_hex":  "#E7C8AF",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Summer",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-02_4bb4b378-2d67-4ea6-9760-6e60ffe5f2c5.jpg?v=1746689896",
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "aebcef76-d9aa-4709-adb3-741e17558df6",
+                           "name":  "W02",
+                           "color_hex":  "#E8C6A5",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring, Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-03_7612590d-f1aa-4291-863d-2e529fc71709.jpg?v=1746689896",
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "52fca256-d679-4229-b224-677a75b9e4c2",
+                           "name":  "N03",
+                           "color_hex":  "#DFBEA3",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Summer",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-04_d3bbb2d7-c0aa-41ab-a86a-4e261af7e660.jpg?v=1746689896",
+                           "sort_order":  6
+                       },
+                       {
+                           "id":  "51f5f6d2-0742-4b5e-9d35-b8a318f6537c",
+                           "name":  "O03",
+                           "color_hex":  "#DBB79B",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-05_d11854aa-6f80-4936-9a3e-ec1b87861a8e.jpg?v=1746689896",
+                           "sort_order":  7
+                       },
+                       {
+                           "id":  "f911d63b-61a6-4117-869b-04e7ba1a7ab3",
+                           "name":  "NC04",
+                           "color_hex":  "#D4AE92",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer, Cool Winter",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-06_d8713842-53d9-4244-99ef-6b37a267aaa2.jpg?v=1746689896",
+                           "sort_order":  8
+                       },
+                       {
+                           "id":  "4adb9607-b87e-415c-ad21-be22638fde97",
+                           "name":  "N04",
+                           "color_hex":  "#CEAA8E",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-07_519ff625-a3d2-4591-b7d7-bc9aafed4992.jpg?v=1746689896",
+                           "sort_order":  9
+                       },
+                       {
+                           "id":  "5b420a30-a032-41d0-8f5c-129695746e2b",
+                           "name":  "O04",
+                           "color_hex":  "#C9A385",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-08_cfdb4e53-9ea1-4dc6-8ea5-6274e878d688.jpg?v=1746689896",
+                           "sort_order":  10
+                       },
+                       {
+                           "id":  "c669a713-ef7e-4093-af30-b6df611cfebc",
+                           "name":  "W04",
+                           "color_hex":  "#C69E7F",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-09_6e60b8ce-949d-4cbe-9a5b-d435aaa2200b.jpg?v=1746689896",
+                           "sort_order":  11
+                       },
+                       {
+                           "id":  "0d051ab5-7a06-4ca9-9ce3-464e38cae620",
+                           "name":  "NC4.5",
+                           "color_hex":  "#C0997B",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer_NC4.5_00363b57-4120-459c-bc0e-6e1b2df0cd94.jpg?v=1746689896",
+                           "sort_order":  12
+                       },
+                       {
+                           "id":  "59311e91-fb97-4598-a605-0c7f0e028e95",
+                           "name":  "NC05",
+                           "color_hex":  "#B89073",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-10_4b3716e1-3a09-4bec-a2f2-8c28ecc1cd7d.jpg?v=1746689896",
+                           "sort_order":  13
+                       },
+                       {
+                           "id":  "3c154f66-d90d-467c-b298-c81956bb6dbc",
+                           "name":  "N05",
+                           "color_hex":  "#B38B6E",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Winter",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-11_7be18acf-6b82-4f10-ad50-c2e5d6321867.jpg?v=1746689896",
+                           "sort_order":  14
+                       },
+                       {
+                           "id":  "ef8e7728-6e55-48fa-a8ab-17a38d308a65",
+                           "name":  "W05",
+                           "color_hex":  "#AE8567",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-12_19cdf704-8368-456b-bf37-7019c6a2123c.jpg?v=1746689896",
+                           "sort_order":  15
+                       },
+                       {
+                           "id":  "bd5d1400-7796-428a-808a-105965129633",
+                           "name":  "N06",
+                           "color_hex":  "#A47B5E",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Winter",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-13_25fc7db8-bf08-4c2e-85d8-d3155d7f2ea5.jpg?v=1746689896",
+                           "sort_order":  16
+                       },
+                       {
+                           "id":  "b5c160b8-71fc-429e-8eb3-6a1520f8a47a",
+                           "name":  "W06",
+                           "color_hex":  "#9E7457",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-14_29af9a1a-a498-4ee4-b10a-b05c99cbc751.jpg?v=1746689896",
+                           "sort_order":  17
+                       },
+                       {
+                           "id":  "313213aa-be33-43aa-8b95-23cc1c9c50f8",
+                           "name":  "N07",
+                           "color_hex":  "#92684D",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Winter",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-15_f5b5ce83-c101-4b3a-b23d-a62832abf920.jpg?v=1746689896",
+                           "sort_order":  18
+                       },
+                       {
+                           "id":  "9837ad4f-cc3f-4b18-a85b-2ffd3da7eaa3",
+                           "name":  "W08",
+                           "color_hex":  "#885E43",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-16_bc1c6264-1f85-4e6f-ae02-f740e6f9885f.jpg?v=1746689896",
+                           "sort_order":  19
+                       },
+                       {
+                           "id":  "b2603bfe-041e-45b9-bca4-f7ece2a29716",
+                           "name":  "N12",
+                           "color_hex":  "#724933",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Winter",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/Packshot_Foundcealer-17_5068e0d6-67d1-418e-8a98-54be9ccb726b.jpg?v=1746689896",
+                           "sort_order":  20
+                       }
+                   ]
+    },
+    {
+        "id":  "7970ed36-28c1-42b0-8625-2959d63b4e1b",
+        "legacy_id":  115,
+        "name":  "Studio Tropik DreamSetter Airbrush Cover Cushion",
+        "brand":  "Studio Tropik",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Cushion cover tahan keringat dengan hasil halus bagai disemprot airbrush.",
+        "price":  150500,
+        "shopee_url":  "https://id.shp.ee/G9BkPcgQ",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Studio%20Tropik%20DreamSetter%20Airbrush%20Cover%20Cushion",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/STU-BCC-00086_%281%29.jpg",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+
+                   ]
+    },
+    {
+        "id":  "9846c8c3-8792-4ca5-9ae2-3396c0876bc9",
+        "legacy_id":  116,
+        "name":  "Studio Tropik DreamSetter Airbrush Setting Powder",
+        "brand":  "Studio Tropik",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Bedak pengunci makeup micro-fine yang mengontrol sebum seharian.",
+        "price":  167000,
+        "shopee_url":  "https://id.shp.ee/fRj5b7AP",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Studio%20Tropik%20DreamSetter%20Airbrush%20Setting%20Powder",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/STU-PPW-00062.001_2_.png",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "4099eec8-1ff4-4e05-9f35-33870d87cff0",
+                           "name":  "Translucent",
+                           "color_hex":  "#FFFFFF",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Warm Spring, Cool Summer, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "e1a143d2-e02d-43cd-92fb-fd5f023751e9",
+                           "name":  "Cool",
+                           "color_hex":  "#F2D6DC",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "a45342a9-b9c1-4a61-8faa-0b9d243bc678",
+                           "name":  "Neutral",
+                           "color_hex":  "#DECBB8",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "4510c361-c40d-4f31-8bb8-5c4d4ed2694c",
+                           "name":  "Warm",
+                           "color_hex":  "#DCBE9B",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn, Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       }
+                   ]
+    },
+    {
+        "id":  "ed129e85-99f8-4639-9a1f-c75a62901036",
+        "legacy_id":  117,
+        "name":  "Studio Tropik Hybrid Concealer",
+        "brand":  "Studio Tropik",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Concealer perawatan kulit yang menyamarkan noda hitam dan lingkaran mata seketika.",
+        "price":  101575,
+        "shopee_url":  "https://id.shp.ee/oGnqcfEx",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Studio%20Tropik%20Hybrid%20Concealer",
+        "image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/PDP_CONCEALER.jpg?v=1780126132",
+        "image_status":  "VERIFIED_OFFICIAL",
+        "shades":  [
+                       {
+                           "id":  "fd4391f0-714d-4aed-8d62-0d025f9064f6",
+                           "name":  "Fair",
+                           "color_hex":  "#F6DFD0",
+                           "skin_tone":  "Light",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Cool Summer, Warm Spring",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/CONCEALER_ECOMM_KATALOG_FAIR.jpg?v=1768664577",
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "c729cfaa-c1fd-465d-b00e-f6654c58afa6",
+                           "name":  "Light",
+                           "color_hex":  "#EFCFBA",
+                           "skin_tone":  "Light",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/CONCEALER_ECOMM_KATALOG_LIGHT.jpg?v=1768664662",
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "aaf1970c-b1c4-4ecd-86c6-5c7295d7fce8",
+                           "name":  "Light-Medium",
+                           "color_hex":  "#E4C2A9",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Summer",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/CONCEALER_ECOMM_KATALOG_LIGHT_MEDIUM_37a04e84-73d2-4956-8250-860b3a495834.jpg?v=1768664693",
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "c9df09ce-4da2-4f10-be14-a7b80cbc999d",
+                           "name":  "Light-Medium (Olive)",
+                           "color_hex":  "#DEC09E",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/CONCEALER_ECOMM_KATALOG_LIGHT_MEDIUM_OLIVE.jpg?v=1768664724",
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "8fe73a87-2773-412d-a603-53917c607af2",
+                           "name":  "Medium",
+                           "color_hex":  "#D5B396",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/CONCEALER_ECOMM_KATALOG_MEDIUM_25fb9eaa-dc9e-40b8-84d5-28caa9aa330c.jpg?v=1768664752",
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "c78eaa57-5f91-4e02-b61e-3c649c4878ef",
+                           "name":  "Deep (Peach)",
+                           "color_hex":  "#BF9374",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0337/4897/5754/files/CONCEALER_ECOMM_KATALOG_DEEP_PEACH.jpg?v=1768664781",
+                           "sort_order":  6
+                       }
+                   ]
+    },
+    {
+        "id":  "4ebd807a-1952-47b4-9567-438d595dac71",
+        "legacy_id":  118,
+        "name":  "MOP Cover Age High Coverage Creamy Concealer",
+        "brand":  "MOP",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Concealer creamy berdaya tutup sangat tinggi yang tahan crack seharian.",
+        "price":  125300,
+        "shopee_url":  "https://id.shp.ee/uLD5y1jg",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=MOP%20Cover%20Age%20High%20Coverage%20Creamy%20Concealer",
+        "image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/SLIDE1.jpg?v=1781076031",
+        "image_status":  "VERIFIED_OFFICIAL",
+        "shades":  [
+                       {
+                           "id":  "973633bc-ac0d-4e44-8952-fee5de0fe696",
+                           "name":  "C10 Pearl",
+                           "color_hex":  "#F3D4C4",
+                           "skin_tone":  "Light",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT2C10-PEARL.jpg?v=1781076031",
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "3aaa5177-4537-429c-b6e6-be7545ddfd3b",
+                           "name":  "N10 Lace",
+                           "color_hex":  "#ECCBB3",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Spring, Cool Summer",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT1N10-LACE.jpg?v=1781076031",
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "bb7ea400-0eca-44ce-b9b9-955045e4558e",
+                           "name":  "W10 Camel",
+                           "color_hex":  "#E3BF9F",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT3W10-CAMEL.jpg?v=1781076031",
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "45b933d9-edc2-4413-b3c7-ee798220562b",
+                           "name":  "W11 Shell",
+                           "color_hex":  "#DEC1A4",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring, Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT4W11-SHELL.jpg?v=1781076032",
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "8ea40f80-5fe2-4301-9a2c-16015e1857dc",
+                           "name":  "W20 Cinnamon",
+                           "color_hex":  "#CCA17E",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT6W20-CINNAMON.jpg?v=1781076031",
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "e73bd4be-7deb-4c1b-be85-37c60dc5d5e5",
+                           "name":  "N21 Eclair",
+                           "color_hex":  "#C59C7A",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT5N21-ECLAIR.jpg?v=1781076031",
+                           "sort_order":  6
+                       },
+                       {
+                           "id":  "504a2608-2629-4147-8d36-7fefa0c55568",
+                           "name":  "N30 Tuscan",
+                           "color_hex":  "#A87C5B",
+                           "skin_tone":  "Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Winter",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT7N30-TUSCAN.jpg?v=1781076031",
+                           "sort_order":  7
+                       }
+                   ]
+    },
+    {
+        "id":  "d7c87a62-e124-4d8a-b20d-d0cfa355d1dc",
+        "legacy_id":  119,
+        "name":  "MOP Unbothered Demi-Matte Cushion",
+        "brand":  "MOP",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Cushion demi-matte dengan formula skin-loving yang memberikan complexion mulus tanpa beban.",
+        "price":  151900,
+        "shopee_url":  "https://id.shp.ee/odhiEerQ",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=MOP%20Unbothered%20Demi-Matte%20Cushion",
+        "image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/SLIDE_1_-_COVER_1.jpg?v=1791529742",
+        "image_status":  "VERIFIED_OFFICIAL",
+        "shades":  [
+                       {
+                           "id":  "84b0dd9a-aefd-4624-af9b-33544d97b343",
+                           "name":  "C00 Porcelain",
+                           "color_hex":  "#F6D9CD",
+                           "skin_tone":  "Light",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer, Cool Winter",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT1_0ba812c8-31cc-4e0c-8d5b-aac8fbc5db7f.jpg?v=1782285469",
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "3caab08c-903e-4ef2-9a71-e55cb6d8e892",
+                           "name":  "C10 Silk",
+                           "color_hex":  "#F0CFBF",
+                           "skin_tone":  "Light",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT2_e79cc2b2-a2b7-445a-89c5-fd45b9658a8e.jpg?v=1782285469",
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "6d0420a4-972c-4f66-938f-67aca95e7793",
+                           "name":  "N00 Milk",
+                           "color_hex":  "#EED3BE",
+                           "skin_tone":  "Light",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Cool Summer, Warm Spring",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT3_aa52065b-6d82-446a-9b0b-fe5c9b20f318.jpg?v=1782285469",
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "bcefafd2-0815-4573-b985-db61233402c9",
+                           "name":  "N10 Oat",
+                           "color_hex":  "#E6C9B0",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Summer",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT4_1784b621-cedd-4948-9614-b675007b5ef0.jpg?v=1782285469",
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "a42c667b-fb53-4304-8e10-f7ff61f10f1a",
+                           "name":  "N15 Pearl",
+                           "color_hex":  "#DEC0A5",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Summer",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT5.jpg?v=1782285470",
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "3c1d68ed-9919-40bb-9854-1bfc923e0236",
+                           "name":  "N20 Cashmere",
+                           "color_hex":  "#D7B79B",
+                           "skin_tone":  "Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT6.jpg?v=1782285469",
+                           "sort_order":  6
+                       },
+                       {
+                           "id":  "ef5bf3f1-005e-49f7-8040-457cfaae262d",
+                           "name":  "W05 Chiffon",
+                           "color_hex":  "#E8C7A5",
+                           "skin_tone":  "Light",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT7.jpg?v=1782285470",
+                           "sort_order":  7
+                       },
+                       {
+                           "id":  "3e887ed2-1723-4414-92fb-334e35db5a7a",
+                           "name":  "W10 Lace",
+                           "color_hex":  "#DFBC99",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring, Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0669/7395/8388/files/VARIANT8.jpg?v=1782285469",
+                           "sort_order":  8
+                       }
+                   ]
+    },
+    {
+        "id":  "6227cd09-0046-42f4-9b20-9cb4b3ea696e",
+        "legacy_id":  120,
+        "name":  "SECONDATE Saturn Return Eyeshadow Palette X SARA ROBERT",
+        "brand":  "SECONDATE",
+        "category":  "Eye Makeup",
+        "product_type":  "eyeshadow",
+        "description":  "Palette eyeshadow bernuansa kosmik serbaguna dengan pigmentasi intens.",
+        "price":  299000,
+        "shopee_url":  "https://id.shp.ee/1Va2ZYrF",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=SECONDATE%20Saturn%20Return%20Eyeshadow%20Palette",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/Makeup_The_Nobles_Pro_Pocket_Eyeshadow_Pallette_Vol_I.jpg",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "f32069f7-4482-46dd-9621-014fe9f9a0a9",
+                           "name":  "Cosmic Palette",
+                           "color_hex":  "#8C4D38",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       }
+                   ]
+    },
+    {
+        "id":  "c12f43a9-073f-4601-8081-f7a72a5f180a",
+        "legacy_id":  121,
+        "name":  "SOMETHINC THE NOBLES Eyeshadow Palette",
+        "brand":  "SOMETHINC",
+        "category":  "Eye Makeup",
+        "product_type":  "eyeshadow",
+        "description":  "Palette 12 warna buttery smooth untuk riasan mata glamor maupun harian.",
+        "price":  174000,
+        "shopee_url":  "https://id.shp.ee/GVqdiHv7",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=SOMETHINC%20THE%20NOBLES%20Eyeshadow%20Palette",
+        "image_url":  "https://images.somethinc.com/uploads/products/thumbs/500x500/EYESHADOW-PALETTE_THE-NOBLES-Eyeshadow-Palette-01.jpg",
+        "image_status":  "VERIFIED_OFFICIAL",
+        "shades":  [
+                       {
+                           "id":  "93050e55-80dc-402d-8774-dadcf4f31f23",
+                           "name":  "Vol. 1 Warm Earthy",
+                           "color_hex":  "#B06138",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn, Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "210c9b90-4e8c-4530-a0fe-0df8113fb886",
+                           "name":  "Vol. 2 Cool Mauve \u0026 Berry",
+                           "color_hex":  "#8A4F65",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       }
+                   ]
+    },
+    {
+        "id":  "8d96d9a4-7ade-4405-a5d4-67a8ffe3a7af",
+        "legacy_id":  122,
+        "name":  "ESQA Minimalist Blurring Serum Skin Tint SPF 35 PA++",
+        "brand":  "ESQA",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Skin tint serum ringan merawat kelembapan sambil menyamarkan noda wajah.",
+        "price":  189000,
+        "shopee_url":  "https://id.shp.ee/nXMmDMhP",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=ESQA%20Minimalist%20Blurring%20Serum%20Skin%20Tint",
+        "image_url":  "https://cdn.shopify.com/s/files/1/0588/6014/2757/files/SKINTINT_-_CUSTARD.jpg?v=1729660025",
+        "image_status":  "VERIFIED_OFFICIAL",
+        "shades":  [
+
+                   ]
+    },
+    {
+        "id":  "71808004-a9b7-4ea4-aaf9-418b03436c19",
+        "legacy_id":  123,
+        "name":  "ESQA Flawless Liquid Concealer",
+        "brand":  "ESQA",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Concealer favorit bertekstur cair lembut dengan daya tutup tinggi tanpa patchy.",
+        "price":  109000,
+        "shopee_url":  "https://id.shp.ee/os5jh2hg",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=ESQA%20Flawless%20Liquid%20Concealer",
+        "image_url":  "https://cdn.shopify.com/s/files/1/0588/6014/2757/products/custard_3eda7abe-a648-459e-a1e4-1aac5c3dfe1b.jpg?v=1636354046",
+        "image_status":  "VERIFIED_OFFICIAL",
+        "shades":  [
+
+                   ]
+    },
+    {
+        "id":  "948510e7-db10-4d9e-9fbd-85cc870ae065",
+        "legacy_id":  124,
+        "name":  "ESQA Flawless Cushion Serum SPF 50+ PA+++",
+        "brand":  "ESQA",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Cushion mewah berkandungan serum aktif untuk kulit glowing sehat terlindungi sinar UV.",
+        "price":  229000,
+        "shopee_url":  "https://id.shp.ee/Lgz7Fdz7",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=ESQA%20Flawless%20Cushion%20Serum",
+        "image_url":  "https://cdn.shopify.com/s/files/1/0588/6014/2757/files/SATIN_CUSHION_-_CUSTARD.jpg?v=1729660086",
+        "image_status":  "VERIFIED_OFFICIAL",
+        "shades":  [
+
+                   ]
+    },
+    {
+        "id":  "39df4a73-4e0e-4890-9dac-bbb286b96208",
+        "legacy_id":  125,
+        "name":  "ESQA Wonder Crush Serum Liquid Blush",
+        "brand":  "ESQA",
+        "category":  "Blush",
+        "product_type":  "blush",
+        "description":  "Liquid blush berpadu serum melembapkan pipi dengan pigmentasi rona pipi berseri.",
+        "price":  125000,
+        "shopee_url":  "https://id.shp.ee/ZX3TLzo6",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=ESQA%20Wonder%20Crush%20Serum%20Liquid%20Blush",
+        "image_url":  "https://cdn.shopify.com/s/files/1/0588/6014/2757/files/liquidblush_flirty.jpg?v=1701090137",
+        "image_status":  "VERIFIED_OFFICIAL",
+        "shades":  [
+                       {
+                           "id":  "7f6c58b5-e1ad-40f3-846b-395e5b4115a4",
+                           "name":  "Cheeky Wink",
+                           "color_hex":  "#E38271",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0588/6014/2757/files/liquidblush_cheeky.jpg?v=1701090161",
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "23aac221-2b9d-42e8-9514-ba9abc222230",
+                           "name":  "Icons Only",
+                           "color_hex":  "#E57B94",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0588/6014/2757/files/liquidblush_icon_1e8518bd-3da9-45a0-8aa5-5391054d192a.jpg?v=1701090174",
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "2a66f3f0-190f-4824-b2d5-faf06f3497ed",
+                           "name":  "Flirty Summer",
+                           "color_hex":  "#D66453",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring, Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0588/6014/2757/files/liquidblush_flirty.jpg?v=1701090137",
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "6ae56e58-37af-4fc4-bfc1-0425275f20f8",
+                           "name":  "Saucy Style",
+                           "color_hex":  "#BA5448",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0588/6014/2757/files/liquidblush_saucy.jpg?v=1701090146",
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "aa58dc70-a1e8-48df-9b46-b03a174a4335",
+                           "name":  "Love Struck",
+                           "color_hex":  "#A83B5E",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter, Cool Summer",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0588/6014/2757/files/LQ_BLUSH_LOVE_STRUCK.jpg?v=1731075904",
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "bea3a7e6-8b37-46fa-a87c-94f8089c5721",
+                           "name":  "Spring Fling",
+                           "color_hex":  "#EE8D7A",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0588/6014/2757/files/LQ_BLUSH_SRING_FLING_0252426a-c3ec-401e-b9bc-0ea097c9dcb8.jpg?v=1731075944",
+                           "sort_order":  6
+                       }
+                   ]
+    },
+    {
+        "id":  "fe606df6-d86b-422d-89ff-c1b1321876af",
+        "legacy_id":  126,
+        "name":  "ESQA Goddess Eyeshadow Palette",
+        "brand":  "ESQA",
+        "category":  "Eye Makeup",
+        "product_type":  "eyeshadow",
+        "description":  "Palette eyeshadow legendaris 9 warna dengan kombinasi finish matte, satin, dan glitter.",
+        "price":  235000,
+        "shopee_url":  "https://id.shp.ee/osKiVZh4",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=ESQA%20Goddess%20Eyeshadow%20Palette",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/Makeup_The_Nobles_Pro_Pocket_Eyeshadow_Pallette_Vol_I.jpg",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "ca4b6c0c-0b53-4779-ba3e-5966a3e2fd14",
+                           "name":  "Bronze Goddess",
+                           "color_hex":  "#9E5B37",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "653b64aa-401b-496e-978d-bf9541458a22",
+                           "name":  "Pink Goddess",
+                           "color_hex":  "#CC7788",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "307bab11-939c-45b0-92a5-bf9a345d650e",
+                           "name":  "Peach Goddess",
+                           "color_hex":  "#D9755F",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring, Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "2b51fbe8-4aae-464d-a1ed-21966337c5b1",
+                           "name":  "Goldie Goddess",
+                           "color_hex":  "#B58540",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn, Warm Spring",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0588/6014/2757/files/IC_GOLDIE_1200x1600_98916d45-090b-4c7f-acdb-af6758e2224f.jpg?v=1682583453",
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "acce370d-da9b-4afb-8af4-b23996642fe4",
+                           "name":  "Steel Goddess",
+                           "color_hex":  "#616371",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0588/6014/2757/files/IC_STEEL_1200x1600_d9ba239b-a304-4b78-bf43-7163cfe39a0a.jpg?v=1682583453",
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "aedfa2e6-f8a8-4b16-88b1-08da678151be",
+                           "name":  "Mauve Goddess",
+                           "color_hex":  "#865166",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer, Cool Winter",
+                           "shade_image_url":  "https://cdn.shopify.com/s/files/1/0588/6014/2757/files/IC_MAUVE_1200x1600_04cf7f75-3690-4d96-9bd9-3f2b33814611.jpg?v=1682583453",
+                           "sort_order":  6
+                       }
+                   ]
+    },
+    {
+        "id":  "1f9a7b84-3eb3-4d50-a16f-3078aeb2c7f5",
+        "legacy_id":  127,
+        "name":  "RosÃ© All Day The Realest Lightweight Skin Tint",
+        "brand":  "RosÃ© All Day",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Skin tint super ringan dengan anti-polusi dan hasil complexion second-skin alami.",
+        "price":  159000,
+        "shopee_url":  "https://id.shp.ee/ppGDTW5h",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Rose%20All%20Day%20Lightweight%20Skin%20Tint",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/WEBSITE-SLIDE_1.-_-_2025-02-16T232745_.085_.png",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+
+                   ]
+    },
+    {
+        "id":  "7767af43-605d-4573-b71d-a0d696c0bb82",
+        "legacy_id":  128,
+        "name":  "RosÃ© All Day The Realest Airyfit Glow Cushion",
+        "brand":  "RosÃ© All Day",
+        "category":  "Complexion",
+        "product_type":  "cushion",
+        "description":  "Cushion seringan udara dengan pantulan glow segar tanpa rasa lengket.",
+        "price":  132300,
+        "shopee_url":  "https://id.shp.ee/eWoPN6cF",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Rose%20All%20Day%20Airyfit%20Glow%20Cushion",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/ROS-BCC-00086.001_dnjjk_%282%29_.png",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+
+                   ]
+    },
+    {
+        "id":  "9fece590-76fd-4157-beb7-5ac8cc26b89b",
+        "legacy_id":  129,
+        "name":  "RosÃ© All Day Cheeky Flush Liquid Blush",
+        "brand":  "RosÃ© All Day",
+        "category":  "Blush",
+        "product_type":  "blush",
+        "description":  "Rona pipi cair lembut yang mudah diratakan dan menyatu alami di atas makeup.",
+        "price":  78500,
+        "shopee_url":  "https://id.shp.ee/3QZz6joL",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Rose%20All%20Day%20Cheeky%20Flush%20Liquid%20Blush",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/BEAUTYBLENDER_Signature_Blend_-_2025-01-30T103345.442_.png",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "8f998125-01ed-450e-8aa3-b075be1ea94d",
+                           "name":  "Summer Crush",
+                           "color_hex":  "#E87D65",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "fa220ce1-995c-471b-9ad1-4d98c7b224f5",
+                           "name":  "Dear Diary",
+                           "color_hex":  "#E2869C",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "6b6e902a-f1e4-4f2a-a8c6-c57b2d6d7202",
+                           "name":  "Pink Serenade",
+                           "color_hex":  "#DA6381",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "3c5cbac8-d5c1-401b-8d1d-4a6632741d9a",
+                           "name":  "Autumn Breeze",
+                           "color_hex":  "#B85848",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "105fe576-f008-408c-8a71-1eb49b4747f6",
+                           "name":  "Ma ChÃ©rie",
+                           "color_hex":  "#9B2A44",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "819a6793-a04c-4671-a67d-40249be804a2",
+                           "name":  "Love Letter",
+                           "color_hex":  "#D37372",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Spring, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  6
+                       },
+                       {
+                           "id":  "e0ced396-4821-4b92-985f-dcb6d7fb1da6",
+                           "name":  "Picture Perfect",
+                           "color_hex":  "#AF5445",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  7
+                       }
+                   ]
+    },
+    {
+        "id":  "52e9be8b-8e3c-4f92-a6e9-3f7fcd1d4169",
+        "legacy_id":  130,
+        "name":  "RosÃ© All Day Cheeky Veil Powder Blush",
+        "brand":  "RosÃ© All Day",
+        "category":  "Blush",
+        "product_type":  "blush",
+        "description":  "Powder blush seringan sutra dengan partikel halus yang tidak mempertegas tekstur kulit.",
+        "price":  48999,
+        "shopee_url":  "https://id.shp.ee/bW4KkFru",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Rose%20All%20Day%20Cheeky%20Veil%20Powder%20Blush",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/Cheeky_Veil_Powder_Blush-60.jpg",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+
+                   ]
+    },
+    {
+        "id":  "d1d3349a-dbf0-4c8c-ba24-c3e0a54b851c",
+        "legacy_id":  131,
+        "name":  "RosÃ© All Day Lip Gloss Pill",
+        "brand":  "RosÃ© All Day",
+        "category":  "Lip Product",
+        "product_type":  "lip",
+        "description":  "Lip gloss bernutrisi vitamin E dengan efek plumping bibir montok berkilau.",
+        "price":  129000,
+        "shopee_url":  "https://id.shp.ee/BhK4G1a8",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Rose%20All%20Day%20Lip%20Gloss%20Pill",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/WEBSITE-SLIDE_1.-Mauve_.png",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "1dbf67b4-ec38-4657-a99b-ae6a12564a89",
+                           "name":  "Chill Pill",
+                           "color_hex":  "#B86D5F",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn, Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "d9a1e27c-6d2c-49ed-86af-0e244ef9cfe2",
+                           "name":  "Joy Pill",
+                           "color_hex":  "#DA685E",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "f36bcbae-768c-463f-b123-768ea52d8143",
+                           "name":  "Glow Pill",
+                           "color_hex":  "#C77579",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Spring, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "4787c048-264c-496f-8ae1-02b5cc6ac890",
+                           "name":  "Posh Pill",
+                           "color_hex":  "#994459",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter, Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "0f6835a5-c791-47c7-b82d-7d416be75998",
+                           "name":  "Thrill Pill",
+                           "color_hex":  "#9B2E3D",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  5
+                       },
+                       {
+                           "id":  "f88dfb57-609d-4e2c-afb7-c4405f7369c5",
+                           "name":  "Spill The Tea",
+                           "color_hex":  "#854D46",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  6
+                       }
+                   ]
+    },
+    {
+        "id":  "24b11994-ea56-4365-b60e-6f8922880c36",
+        "legacy_id":  132,
+        "name":  "RosÃ© All Day Frosty Coat Lip Oil",
+        "brand":  "RosÃ© All Day",
+        "category":  "Lip Product",
+        "product_type":  "lip",
+        "description":  "Minyak bibir pendingin dengan aroma manis buah yang mengunci kelembapan bibir seketika.",
+        "price":  52000,
+        "shopee_url":  "https://id.shp.ee/Bf1QdcYX",
+        "tokopedia_url":  "https://www.tokopedia.com/search?st=product\u0026q=Rose%20All%20Day%20Frosty%20Coat%20Lip%20Oil",
+        "image_url":  "https://cdn.beautyhaul.com/assets/uploads/products/thumbs/800x800/Frosty_Coast_Lip_Oil-01.jpg",
+        "image_status":  "VERIFIED_OFFICIAL_STORE",
+        "shades":  [
+                       {
+                           "id":  "a0080f21-d726-4c60-b874-5c23a1ec51a8",
+                           "name":  "Strawberry Glaze",
+                           "color_hex":  "#E85B7A",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Summer",
+                           "shade_image_url":  null,
+                           "sort_order":  1
+                       },
+                       {
+                           "id":  "db0015fc-5bb2-4e1b-bd76-12d50f2b33b5",
+                           "name":  "Watermelon Glaze",
+                           "color_hex":  "#EE6560",
+                           "skin_tone":  "Light, Medium",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Spring",
+                           "shade_image_url":  null,
+                           "sort_order":  2
+                       },
+                       {
+                           "id":  "1e7accd9-d71e-4f5a-9cc8-5ea1a3128924",
+                           "name":  "Cherry Glaze",
+                           "color_hex":  "#9E243B",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Cool",
+                           "personal_color":  "Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  3
+                       },
+                       {
+                           "id":  "d031ba5d-671b-4417-b440-f51128780c0b",
+                           "name":  "Chocolate Glaze",
+                           "color_hex":  "#824E43",
+                           "skin_tone":  "Medium, Deep",
+                           "undertone":  "Warm",
+                           "personal_color":  "Warm Autumn",
+                           "shade_image_url":  null,
+                           "sort_order":  4
+                       },
+                       {
+                           "id":  "1d1235d6-8963-4348-853f-d9367941cef1",
+                           "name":  "Vanilla Gleam",
+                           "color_hex":  "#F7E4D0",
+                           "skin_tone":  "Light, Medium, Deep",
+                           "undertone":  "Neutral",
+                           "personal_color":  "Warm Autumn, Warm Spring, Cool Summer, Cool Winter",
+                           "shade_image_url":  null,
+                           "sort_order":  5
+                       }
+                   ]
+    }
+]

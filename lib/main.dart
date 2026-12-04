@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'halaman/beranda_page.dart';
 import 'halaman/auth_page.dart';
@@ -85,6 +85,7 @@ class _MainMobileShellState extends State<MainMobileShell>
   Map<String, dynamic> selectedProduct = kCatalogProducts.first;
   List<Map<String, dynamic>> _latestRankedProducts =
       ProductMatchingHelper.evaluateCatalogProducts(kCatalogProducts);
+  final Map<String, Map<String, dynamic>> _selectedShadeByProductId = {};
   KameraCapturePayload? _capturedPayload;
   AnalysisHistorySession? _selectedHistorySession;
 
@@ -1051,10 +1052,58 @@ class _MainMobileShellState extends State<MainMobileShell>
         return RekomendasiPage(
           analysisResult: _latestAnalysisResult,
           accountType: accountType,
+          selectedShadesByProductId: _selectedShadeByProductId,
+          onShadeSelected: (prodKey, shade) {
+            setState(() {
+              _selectedShadeByProductId[prodKey] = shade;
+            });
+          },
           onUpgradePremium: _openPremiumPage,
           onStartAnalysis: () => navigateTo('kamera'),
           onRankedProductsLoaded: (ranked) {
             _latestRankedProducts = ranked;
+            final currentId = selectedProduct['id']?.toString().trim() ?? '';
+            if (currentId.isNotEmpty) {
+              for (final freshProd in ranked) {
+                if ((freshProd['id']?.toString().trim() ?? '') == currentId) {
+                  final currentShadeName =
+                      (selectedProduct['shade'] ?? '').toString();
+                  final refreshed = Map<String, dynamic>.from(freshProd);
+                  final freshShades =
+                      (refreshed['allShades'] as List? ?? const [])
+                          .whereType<Map>()
+                          .map((e) => Map<String, dynamic>.from(e))
+                          .toList();
+                  if (freshShades.isNotEmpty && currentShadeName.isNotEmpty) {
+                    final matchedShade = freshShades.firstWhere(
+                      (s) => (s['name'] ?? '').toString() == currentShadeName,
+                      orElse: () => <String, dynamic>{},
+                    );
+                    if (matchedShade.isNotEmpty) {
+                      refreshed['shade'] = currentShadeName;
+                      refreshed['shadeHex'] =
+                          (matchedShade['hex'] as num?)?.toInt() ??
+                              refreshed['shadeHex'];
+                      final freshShadeImg =
+                          (matchedShade['imageUrl'] ??
+                                  matchedShade['shade_image_url'] ??
+                                  '')
+                              .toString()
+                              .trim();
+                      if (ProductMatchingHelper.isValidHttpImageUrl(
+                        freshShadeImg,
+                      )) {
+                        refreshed['shadeImageUrl'] = freshShadeImg;
+                      } else {
+                        refreshed.remove('shadeImageUrl');
+                      }
+                    }
+                  }
+                  selectedProduct = refreshed;
+                  break;
+                }
+              }
+            }
           },
           onSelectProduct: (prod) {
             if (!canAccessProduct(
@@ -1088,6 +1137,28 @@ class _MainMobileShellState extends State<MainMobileShell>
           isAccessAllowed: allowedDetail,
           hasAnalysis: _latestAnalysisResult != null ||
               _pageBeforeDetailProduk == 'detail_riwayat',
+          analysisResult: _latestAnalysisResult,
+          onShadeChanged: (shade) {
+            final prodKey = (selectedProduct['id']?.toString().trim().isNotEmpty == true)
+                ? selectedProduct['id'].toString().trim()
+                : '${selectedProduct['brand']}_${selectedProduct['name']}'.toLowerCase();
+            setState(() {
+              _selectedShadeByProductId[prodKey] = shade;
+              selectedProduct = Map<String, dynamic>.from(selectedProduct)
+                ..['shade'] = (shade['name'] ?? selectedProduct['shade']).toString()
+                ..['shadeHex'] = (shade['hex'] as num?)?.toInt() ??
+                    selectedProduct['shadeHex'];
+              final shadeImg =
+                  (shade['imageUrl'] ?? shade['shade_image_url'] ?? '')
+                      .toString()
+                      .trim();
+              if (ProductMatchingHelper.isValidHttpImageUrl(shadeImg)) {
+                selectedProduct['shadeImageUrl'] = shadeImg;
+              } else {
+                selectedProduct.remove('shadeImageUrl');
+              }
+            });
+          },
           onUpgradePremium: _openPremiumPage,
           onBackToRekomendasi: () => navigateTo(
             _pageBeforeDetailProduk == 'detail_riwayat'

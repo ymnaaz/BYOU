@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cocokin/halaman/premium_page.dart';
+import 'package:cocokin/halaman/profil_page.dart';
 import 'package:cocokin/services/api_service.dart';
 import 'package:cocokin/services/midtrans_payment_config.dart';
 import 'package:cocokin/services/premium_access_helper.dart';
@@ -208,5 +210,111 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  group('PAY-01 — Keamanan Aktivasi Premium (Fail-Closed & Anti-Bypass)', () {
+    testWidgets(
+      'Supabase aktif tetapi sesi login habis TIDAK boleh jatuh ke jalur aktivasi offline',
+      (tester) async {
+        bool upgradeCalled = false;
+        AccountType currentType = AccountType.free;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: PremiumPage(
+                  accountType: currentType,
+                  isSupabaseConfiguredOverride: true,
+                  onUpgradePremium: () async {
+                    upgradeCalled = true;
+                    currentType = AccountType.premium;
+                  },
+                  onBack: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.ensureVisible(find.text('Upgrade Premium'));
+        await tester.tap(find.text('Upgrade Premium'));
+        await tester.pumpAndSettle();
+
+        expect(upgradeCalled, isFalse);
+        expect(currentType, AccountType.free);
+        expect(
+          find.textContaining('Sesi login kamu telah berakhir'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Tombol upgrade di ProfilPage mengarah ke halaman Premium (bukan aktivasi gratis langsung)',
+      (tester) async {
+        bool openedPremiumPage = false;
+        bool unlockedDirectly = false;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ProfilPage(
+                  userName: 'Tester BYOU',
+                  userEmail: 'tester@byou.id',
+                  isPremium: false,
+                  onLogin: () {},
+                  onLogout: () {},
+                  onOpenRiwayat: () {},
+                  onOpenCaraKerja: () {},
+                  onOpenPremiumPage: () => openedPremiumPage = true,
+                  onUnlockPremium: () => unlockedDirectly = true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final upgradeBtn = find.text('Buka');
+        expect(upgradeBtn, findsOneWidget);
+        await tester.ensureVisible(upgradeBtn);
+        await tester.tap(upgradeBtn);
+        await tester.pumpAndSettle();
+
+        expect(openedPremiumPage, isTrue);
+        expect(unlockedDirectly, isFalse);
+      },
+    );
+
+    test(
+      'Kontrak keamanan activate-premium/index.ts: fail-closed 3-lock, filter midtrans, tanpa .limit(1)',
+      () {
+        final candidates = [
+          File('supabase/functions/activate-premium/index.ts'),
+          File(r'd:\Semester 5\IPPL\BYOU\supabase\functions\activate-premium\index.ts'),
+        ];
+        final file = candidates.firstWhere((f) => f.existsSync());
+        final src = file.readAsStringSync();
+
+        // Fail-closed environment checks
+        expect(src.contains("getEnv('APP_ENV')"), isTrue);
+        expect(src.contains("getEnv('MIDTRANS_IS_PRODUCTION') ?? 'true'"), isTrue);
+        expect(src.contains("getEnv('ALLOW_DEV_PREMIUM_SIMULATION') ?? 'false'"), isTrue);
+        expect(src.contains("appEnv === 'development'"), isTrue);
+        expect(src.contains('!isMidtransProduction'), isTrue);
+
+        // Strict Midtrans source validation & no .limit(1)
+        expect(src.contains(".eq('provider', 'midtrans')"), isTrue);
+        expect(src.contains("midtransStatus !== 'settlement' && midtransStatus !== 'capture'"), isTrue);
+        expect(src.contains('PREMIUM_PLANS[row.plan_code]'), isTrue);
+        expect(
+          RegExp(r'^\s*\.limit\s*\(', multiLine: true).hasMatch(src),
+          isFalse,
+        );
+        expect(src.contains('403'), isTrue);
+      },
+    );
   });
 }

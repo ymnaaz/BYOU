@@ -1,11 +1,10 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cocokin/halaman/detail_produk_page.dart';
 import 'package:cocokin/halaman/rekomendasi_page.dart';
-import 'package:cocokin/models/product_model.dart';
 import 'package:cocokin/services/api_service.dart';
 import 'package:cocokin/services/premium_access_helper.dart';
 import 'package:cocokin/services/product_matching_helper.dart';

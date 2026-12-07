@@ -1187,7 +1187,7 @@ class _MainMobileShellState extends State<MainMobileShell>
           onOpenRiwayat: () => navigateTo('riwayat'),
           onOpenCaraKerja: () => navigateTo('carakerja'),
           onOpenPremiumPage: _openPremiumPage,
-          onUnlockPremium: _performUpgradePremium,
+          onUnlockPremium: _openPremiumPage,
           onDeleteAccount: _handleDeleteAccount,
           onProfileUpdated: _handleProfileUpdated,
         );

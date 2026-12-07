@@ -2,7 +2,68 @@
 // Semua secret (MIDTRANS_SERVER_KEY, SUPABASE_SERVICE_ROLE_KEY) dibaca dari Deno.env
 // dan TIDAK PERNAH dikirim ke aplikasi Flutter.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import {
+  createClient,
+  type SupabaseClient,
+} from 'https://esm.sh/@supabase/supabase-js@2';
+
+type ProfileRow = {
+  id: string;
+  full_name: string;
+  email: string;
+  avatar_path: string | null;
+  role: string;
+  is_premium: boolean;
+  premium_expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+type PremiumSubscriptionRow = {
+  id: string;
+  user_id: string;
+  plan_name: string;
+  plan_code: string | null;
+  provider: string;
+  payment_method: string | null;
+  amount: number;
+  external_order_id: string | null;
+  status: string;
+  midtrans_status: string | null;
+  snap_token: string | null;
+  redirect_url: string | null;
+  started_at: string | null;
+  expires_at: string | null;
+  paid_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MidtransDatabase = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: ProfileRow;
+        Insert: Partial<ProfileRow> & Pick<ProfileRow, 'id' | 'full_name' | 'email'>;
+        Update: Partial<ProfileRow>;
+        Relationships: [];
+      };
+      premium_subscriptions: {
+        Row: PremiumSubscriptionRow;
+        Insert: Partial<PremiumSubscriptionRow> &
+          Pick<PremiumSubscriptionRow, 'user_id' | 'status'>;
+        Update: Partial<PremiumSubscriptionRow>;
+        Relationships: [];
+      };
+    };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+};
+
+export type MidtransAdminClient = SupabaseClient<MidtransDatabase>;
 
 export const PREMIUM_PLANS = {
   bulanan: {
@@ -88,12 +149,16 @@ export function getSupabaseClients(authHeader?: string | null) {
     return null;
   }
 
-  const adminClient = createClient(supabaseUrl, supabaseServiceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
+  const adminClient = createClient<MidtransDatabase>(
+    supabaseUrl,
+    supabaseServiceRoleKey,
+    {
+      auth: { autoRefreshToken: false, persistSession: false },
+    },
+  );
 
   const userClient = authHeader
-    ? createClient(supabaseUrl, supabaseAnonKey, {
+    ? createClient<MidtransDatabase>(supabaseUrl, supabaseAnonKey, {
         global: { headers: { Authorization: authHeader } },
         auth: { autoRefreshToken: false, persistSession: false },
       })
@@ -201,7 +266,7 @@ export interface ApplyStatusResult {
 }
 
 export async function applyMidtransStatus(
-  adminClient: ReturnType<typeof createClient>,
+  adminClient: MidtransAdminClient,
   orderId: string,
   midtransData: MidtransNotificationData | null,
 ): Promise<ApplyStatusResult> {
@@ -323,7 +388,7 @@ export async function applyMidtransStatus(
 }
 
 async function activateUserPremium(
-  adminClient: ReturnType<typeof createClient>,
+  adminClient: MidtransAdminClient,
   userId: string,
   planCode: PlanCode,
   subscriptionId: string,

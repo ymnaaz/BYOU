@@ -1003,7 +1003,7 @@ class _ProfilPageState extends State<ProfilPage> {
                 child: ElevatedButton(
                   onPressed: () {
                     Navigator.pop(ctx);
-                    widget.onUnlockPremium();
+                    (widget.onOpenPremiumPage ?? widget.onUnlockPremium)();
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: CocokinColors.primaryMauve,

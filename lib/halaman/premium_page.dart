@@ -6,6 +6,7 @@ import '../main.dart';
 import '../services/api_service.dart';
 import '../services/midtrans_payment_config.dart';
 import '../services/premium_access_helper.dart';
+import '../services/supabase_config.dart';
 
 class PremiumPage extends StatefulWidget {
   final AccountType accountType;
@@ -18,6 +19,7 @@ class PremiumPage extends StatefulWidget {
   })? createPaymentOverride;
   final Future<Map<String, dynamic>> Function({required String orderId})?
       checkPaymentOverride;
+  final bool? isSupabaseConfiguredOverride;
 
   const PremiumPage({
     super.key,
@@ -27,6 +29,7 @@ class PremiumPage extends StatefulWidget {
     required this.onBack,
     this.createPaymentOverride,
     this.checkPaymentOverride,
+    this.isSupabaseConfiguredOverride,
   });
 
   @override
@@ -53,9 +56,18 @@ class _PremiumPageState extends State<PremiumPage> {
   String? _statusMessage;
   bool _isError = false;
 
+  bool get _isSupabaseConfigured =>
+      widget.isSupabaseConfiguredOverride ??
+      (SupabaseConfig.clientOrNull != null);
+
+  bool get _isOfflineUnitTestMode =>
+      !kReleaseMode &&
+      !_isSupabaseConfigured &&
+      widget.createPaymentOverride == null;
+
   bool get _useMidtransGateway =>
       widget.createPaymentOverride != null ||
-      ApiService.isSupabaseAuthenticated;
+      (_isSupabaseConfigured && ApiService.isSupabaseAuthenticated);
 
   PremiumPlanOption get _selectedPlan =>
       MidtransPaymentCatalog.findPlan(_selectedPlanCode);
@@ -66,13 +78,24 @@ class _PremiumPageState extends State<PremiumPage> {
   Future<void> _handleProceedToPaymentMethod() async {
     if (_isUpgrading) return;
 
-    // Mode offline / unit test tanpa sesi Supabase: pertahankan callback langsung
-    if (!_useMidtransGateway) {
+    // Mode offline HANYA diizinkan pada non-release saat Supabase belum dikonfigurasi (unit test offline)
+    if (_isOfflineUnitTestMode) {
       setState(() => _isUpgrading = true);
       await widget.onUpgradePremium();
       if (mounted) {
         setState(() => _isUpgrading = false);
       }
+      return;
+    }
+
+    // Release tanpa konfigurasi Supabase atau sesi login tidak valid -> dilarang fallback aktivasi offline
+    if (!_useMidtransGateway) {
+      setState(() {
+        _isError = true;
+        _statusMessage = !_isSupabaseConfigured
+            ? 'Layanan pembayaran belum terkonfigurasi. Silakan perbarui aplikasi atau hubungi dukungan BYOU.'
+            : 'Sesi login kamu telah berakhir. Silakan masuk kembali untuk melanjutkan pembayaran Premium.';
+      });
       return;
     }
 
@@ -476,6 +499,10 @@ class _PremiumPageState extends State<PremiumPage> {
             ],
           ],
         ),
+        if (_statusMessage != null) ...[
+          const SizedBox(height: 10),
+          _buildStatusBanner(_statusMessage!, isError: _isError),
+        ],
         const SizedBox(height: 14),
         SizedBox(
           width: double.infinity,

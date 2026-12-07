@@ -239,6 +239,42 @@ class _HasilPageState extends State<HasilPage> {
         // Foto wajah yang baru dianalisis
         if (analyzedPhotoWidget != null) analyzedPhotoWidget,
 
+        if (res.qualityWarnings.isNotEmpty) ...[
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF8EE),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE7D3B3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Catatan Kualitas Foto',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: CocokinColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                ...res.qualityWarnings.map(
+                  (w) => Text(
+                    '• $w',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: CocokinColors.textBody,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+
         // 2 Kartu Terbuka: Skin Tone & Undertone
         Row(
           children: [
@@ -275,7 +311,10 @@ class _HasilPageState extends State<HasilPage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Skin Tone ($hexCodeStr)',
+                      res.skinToneConfidence != null
+                          ? 'Skin Tone ($hexCodeStr • ${(res.skinToneConfidence! * 100).toStringAsFixed(0)}%)'
+                          : 'Skin Tone ($hexCodeStr)',
+                      textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 11,
                         color: CocokinColors.textMuted,
@@ -303,28 +342,46 @@ class _HasilPageState extends State<HasilPage> {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Color(res.undertoneHex),
+                        color: res.isUndertoneDeferred
+                            ? const Color(0xFFEDE7E3)
+                            : Color(res.undertoneHex),
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: CocokinColors.borderLight,
                           width: 1.5,
                         ),
                       ),
+                      alignment: Alignment.center,
+                      child: res.isUndertoneDeferred
+                          ? const Icon(
+                              Icons.schedule_rounded,
+                              size: 20,
+                              color: CocokinColors.textMuted,
+                            )
+                          : null,
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      res.undertone,
-                      style: const TextStyle(
-                        fontSize: 17,
+                      res.isUndertoneDeferred
+                          ? AnalysisResultModel.deferredUndertoneLabel
+                          : res.undertone,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: res.isUndertoneDeferred ? 14 : 17,
                         fontWeight: FontWeight.w700,
-                        color: CocokinColors.textDark,
+                        color: res.isUndertoneDeferred
+                            ? CocokinColors.textBody
+                            : CocokinColors.textDark,
                       ),
                     ),
                     const SizedBox(height: 2),
-                    const Text(
-                      'Undertone',
-                      style: TextStyle(
-                        fontSize: 11.5,
+                    Text(
+                      res.isUndertoneDeferred
+                          ? 'Undertone • Segera Hadir'
+                          : 'Undertone',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 11,
                         color: CocokinColors.textMuted,
                       ),
                     ),

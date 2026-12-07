@@ -50,7 +50,9 @@ class ProductMatchingHelper {
     AnalysisResultModel analysis,
   ) {
     final targetPc = analysis.personalColor.trim().toLowerCase();
-    final targetUt = analysis.undertone.trim().toLowerCase();
+    final bool undertoneDeferred = analysis.isUndertoneDeferred;
+    final targetUt =
+        undertoneDeferred ? '' : analysis.undertone.trim().toLowerCase();
     final targetSt = analysis.skinTone.trim().toLowerCase();
 
     final shadePc =
@@ -297,7 +299,8 @@ class ProductMatchingHelper {
       if (_matchesTokenOrSubstring(sPc, analysis.personalColor.toLowerCase())) {
         reasons.add('palet warna personalmu');
       }
-      if (_matchesTokenOrSubstring(sUt, analysis.undertone.toLowerCase())) {
+      if (!analysis.isUndertoneDeferred &&
+          _matchesTokenOrSubstring(sUt, analysis.undertone.toLowerCase())) {
         reasons.add('undertone ${analysis.undertone}');
       }
       if (_matchesTokenOrSubstring(sSt, analysis.skinTone.toLowerCase())) {
@@ -305,10 +308,15 @@ class ProductMatchingHelper {
       }
     }
 
+    final int maxScore = analysis.isUndertoneDeferred ? 5 : 7;
+
     if (reasons.isEmpty) {
+      if (analysis.isUndertoneDeferred) {
+        return 'Shade $shadeName dipilih sebagai kecocokan terbaik untuk karakter kulit ${analysis.skinTone} dan palet ${analysis.personalColor}.';
+      }
       return 'Shade $shadeName dipilih sebagai kecocokan terbaik untuk karakter kulit ${analysis.skinTone} dengan undertone ${analysis.undertone}.';
     }
 
-    return 'Shade $shadeName paling selaras dengan ${reasons.join(', ')} (Skor kecocokan: $resolvedScore/7).';
+    return 'Shade $shadeName paling selaras dengan ${reasons.join(', ')} (Skor kecocokan: $resolvedScore/$maxScore).';
   }
 }

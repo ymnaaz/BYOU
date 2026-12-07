@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,25 @@ import '../halaman/rekomendasi_page.dart';
 import 'analysis_history_store.dart';
 import 'midtrans_payment_config.dart';
 import 'supabase_config.dart';
+
+/// Exception terstruktur ketika analisis foto melalui backend BYOU-AI gagal
+/// atau ditolak (mis. no_face, multi_face, quality_failed, server tidak aktif).
+class AiAnalysisException implements Exception {
+  final String errorCode;
+  final String message;
+  final int? statusCode;
+  final List<String> qualityWarnings;
+
+  const AiAnalysisException({
+    required this.errorCode,
+    required this.message,
+    this.statusCode,
+    this.qualityWarnings = const [],
+  });
+
+  @override
+  String toString() => 'AiAnalysisException($errorCode): $message';
+}
 
 /// Hasil upload foto ke bucket privat Supabase Storage.
 /// Menyimpan `storagePath` permanen (untuk DB) dan `signedUrl` sementara (untuk tampilan UI).
@@ -22,23 +42,43 @@ class UploadedPhotoResult {
 
 /// Service penghubung aplikasi Flutter dengan:
 /// 1. Supabase Cloud SDK (Auth, PostgreSQL, Storage Privat, Edge Functions) via `--dart-define`
-/// 2. Python AI Service (`http://<serverHost>:8000/predict`) untuk deteksi Skin Tone & Undertone
+/// 2. BYOU-AI FastAPI Backend (`http://<serverHost>:8000/api/v1/analyze`) untuk deteksi Skin Tone & Personal Color
 class ApiService {
-  /// Host server AI lokal (opsional). Default: `localhost` (atau IP Wi-Fi laptop seperti `192.168.1.x`).
-  static String serverHost = 'localhost';
+  static const String _envAiHost =
+      String.fromEnvironment('BYOU_AI_HOST', defaultValue: 'localhost');
 
-  static String get localAiUrl => 'http://$serverHost:8000/predict';
+  /// Host server BYOU-AI FastAPI.
+  /// Untuk perangkat Android fisik, isi dengan IP LAN laptop pada Wi-Fi yang sama
+  /// (mis. `192.168.1.x`) melalui pengaturan koneksi server atau `--dart-define=BYOU_AI_HOST=...`.
+  static String serverHost = _envAiHost;
+  static int serverPort = 8000;
+
+  static String get localAiUrl =>
+      'http://$serverHost:$serverPort/api/v1/analyze';
+
+  static String get aiHealthUrl =>
+      'http://$serverHost:$serverPort/api/v1/health';
 
   static void setServerHost(String host) {
     final cleaned = host
         .trim()
         .replaceAll('http://', '')
         .replaceAll('https://', '')
-        .split(':')
+        .split('/')
         .first
         .trim();
-    if (cleaned.isNotEmpty) {
-      serverHost = cleaned;
+    if (cleaned.isEmpty) return;
+
+    final parts = cleaned.split(':');
+    final hostPart = parts.first.trim();
+    if (hostPart.isNotEmpty) {
+      serverHost = hostPart;
+    }
+    if (parts.length > 1) {
+      final parsedPort = int.tryParse(parts[1].trim());
+      if (parsedPort != null && parsedPort > 0 && parsedPort <= 65535) {
+        serverPort = parsedPort;
+      }
     }
   }
 
@@ -744,74 +784,211 @@ class ApiService {
     return null;
   }
 
-  /// 3. Analisis Foto Wajah — Terhubung ke Python AI Service & Dart Backend
+  /// 3. Analisis Foto Wajah — Terhubung ke FastAPI BYOU-AI MVP (`POST /api/v1/analyze`)
+  /// Mengirim foto sebagai `multipart/form-data` dengan field `image`.
+  /// Tidak menggunakan fallback palsu: jika server gagal / menolak foto, akan melempar [AiAnalysisException].
   static Future<AnalysisResultModel> analyzeFacePhoto(
     String imagePath, {
     Uint8List? imageBytes,
     String? sampleKey,
     String? analysisId,
     String email = 'yumna@gmail.com',
-    String preset = 'Warm Autumn',
+    String preset = 'Autumn',
+    Duration requestTimeout = const Duration(seconds: 60),
   }) async {
     final effectiveAnalysisId =
         (analysisId != null && analysisId.trim().isNotEmpty)
             ? analysisId.trim()
             : AnalysisHistoryStore.generateAnalysisId();
 
-    String? base64Img;
+    Uint8List? bytesToUpload;
     if (imageBytes != null && imageBytes.isNotEmpty) {
-      base64Img = base64Encode(imageBytes);
+      bytesToUpload = imageBytes;
     } else if (imagePath.isNotEmpty &&
         imagePath != 'kamera_wajah.png' &&
         File(imagePath).existsSync()) {
       try {
-        base64Img = base64Encode(await File(imagePath).readAsBytes());
-      } catch (_) {}
-    }
-
-    final payload = {
-      'analysisId': effectiveAnalysisId,
-      'image': imagePath.isNotEmpty ? imagePath : 'kamera_wajah.png',
-      'imagePath': imagePath,
-      'imageBase64': base64Img,
-      'sampleKey': sampleKey,
-      'email': email,
-      'preset': preset,
-    };
-
-    // 1. Panggil Python AI Service (opsional, jika dijalankan secara lokal pada port 8000)
-    try {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 4);
-      final req = await client.postUrl(Uri.parse(localAiUrl));
-      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-      req.add(utf8.encode(jsonEncode(payload)));
-      final res = await req.close();
-      if (res.statusCode == 200) {
-        final body = await res.transform(utf8.decoder).join();
-        final decoded = jsonDecode(body) as Map<String, dynamic>;
-        if (decoded['success'] == true || decoded['status'] == 'success') {
-          return AnalysisResultModel.fromJson(decoded)
-              .copyWith(analysisId: effectiveAnalysisId);
-        }
+        bytesToUpload = await File(imagePath).readAsBytes();
+      } catch (e) {
+        throw AiAnalysisException(
+          errorCode: 'invalid_image',
+          message: 'Gagal membaca file foto dari perangkat: $e',
+        );
       }
-    } catch (_) {}
-
-    // 2. Analisis RGB lokal langsung di perangkat jika foto bytes tersedia
-    if (imageBytes != null && imageBytes.isNotEmpty) {
-      return _localFallbackFromBytes(imageBytes)
-          .copyWith(analysisId: effectiveAnalysisId);
     }
 
-    return AnalysisResultModel(
-      analysisId: effectiveAnalysisId,
-      skinTone: 'Medium',
-      skinToneHex: 0xFF8C6258,
-      undertone: 'Warm',
-      undertoneHex: 0xFFDEC4A1,
-      personalColor: 'Warm Autumn',
-      isPremiumLocked: true,
+    if (bytesToUpload == null || bytesToUpload.isEmpty) {
+      throw const AiAnalysisException(
+        errorCode: 'invalid_image',
+        message: 'Foto wajah tidak ditemukan atau kosong. Silakan ambil foto ulang.',
+      );
+    }
+
+    final detected = _detectImageMimeAndExt(bytesToUpload);
+    final filename = 'face_$effectiveAnalysisId.${detected.extension}';
+    final boundary =
+        '----ByouAiMultipartBoundary${DateTime.now().microsecondsSinceEpoch}';
+
+    final headerPart = utf8.encode(
+      '--$boundary\r\n'
+      'Content-Disposition: form-data; name="image"; filename="$filename"\r\n'
+      'Content-Type: ${detected.contentType}\r\n\r\n',
     );
+    final footerPart = utf8.encode('\r\n--$boundary--\r\n');
+    final totalLength =
+        headerPart.length + bytesToUpload.length + footerPart.length;
+
+    final client = HttpClient();
+    client.connectionTimeout = const Duration(seconds: 15);
+    try {
+      final uri = Uri.parse(localAiUrl);
+      final req = await client.postUrl(uri).timeout(requestTimeout);
+      req.headers.set(
+        HttpHeaders.contentTypeHeader,
+        'multipart/form-data; boundary=$boundary',
+      );
+      req.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      req.contentLength = totalLength;
+      req.add(headerPart);
+      req.add(bytesToUpload);
+      req.add(footerPart);
+
+      final res = await req.close().timeout(requestTimeout);
+      final rawBody =
+          await res.transform(utf8.decoder).join().timeout(requestTimeout);
+
+      Map<String, dynamic> decoded = const <String, dynamic>{};
+      if (rawBody.trim().isNotEmpty) {
+        try {
+          final parsed = jsonDecode(rawBody);
+          if (parsed is Map) {
+            decoded = Map<String, dynamic>.from(parsed);
+          }
+        } catch (_) {}
+      }
+
+      if (res.statusCode == 200 &&
+          decoded['success'] == true &&
+          decoded['status'] == 'completed') {
+        final skinObj = decoded['skin_tone'];
+        final pcObj = decoded['personal_color'];
+        if (skinObj is! Map ||
+            pcObj is! Map ||
+            (skinObj['label']?.toString().trim().isEmpty ?? true) ||
+            (pcObj['label']?.toString().trim().isEmpty ?? true)) {
+          throw const AiAnalysisException(
+            errorCode: 'invalid_response',
+            message:
+                'Respons server analisis tidak lengkap. Silakan coba lagi.',
+            statusCode: 200,
+          );
+        }
+
+        return AnalysisResultModel.fromAnalyzeApiJson(decoded)
+            .copyWith(analysisId: effectiveAnalysisId);
+      }
+
+      final errorCode = (decoded['error_code'] ??
+              decoded['status'] ??
+              'http_${res.statusCode}')
+          .toString()
+          .trim();
+      final rawWarnings = decoded['quality_warnings'];
+      final warnings = rawWarnings is List
+          ? rawWarnings
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toList()
+          : const <String>[];
+      final backendMessage = decoded['message']?.toString().trim() ?? '';
+
+      throw AiAnalysisException(
+        errorCode: errorCode,
+        message: _formatAiErrorMessage(
+          errorCode: errorCode,
+          backendMessage: backendMessage,
+          statusCode: res.statusCode,
+          qualityWarnings: warnings,
+        ),
+        statusCode: res.statusCode,
+        qualityWarnings: warnings,
+      );
+    } on AiAnalysisException {
+      rethrow;
+    } on TimeoutException {
+      throw AiAnalysisException(
+        errorCode: 'timeout',
+        message:
+            'Server analisis BYOU-AI tidak merespons dalam batas waktu (${requestTimeout.inSeconds} detik). Pastikan server aktif dan coba lagi.',
+      );
+    } on SocketException {
+      final hint = (serverHost == 'localhost' || serverHost == '127.0.0.1')
+          ? ' Jika menggunakan HP Android fisik, atur alamat server ke IP LAN laptop (mis. 192.168.x.x).'
+          : '';
+      throw AiAnalysisException(
+        errorCode: 'server_unreachable',
+        message:
+            'Tidak dapat terhubung ke server BYOU-AI di $serverHost:$serverPort. Pastikan backend FastAPI sedang berjalan pada jaringan yang sama.$hint',
+      );
+    } on HttpException catch (e) {
+      throw AiAnalysisException(
+        errorCode: 'network_error',
+        message: 'Terjadi gangguan koneksi ke server BYOU-AI: ${e.message}',
+      );
+    } catch (e) {
+      throw AiAnalysisException(
+        errorCode: 'client_error',
+        message: 'Gagal menghubungi server analisis BYOU-AI: $e',
+      );
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  static String _formatAiErrorMessage({
+    required String errorCode,
+    required String backendMessage,
+    required int statusCode,
+    required List<String> qualityWarnings,
+  }) {
+    switch (errorCode) {
+      case 'no_face':
+        return backendMessage.isNotEmpty
+            ? backendMessage
+            : 'Wajah tidak terdeteksi pada foto. Pastikan wajah menghadap kamera dengan pencahayaan cukup.';
+      case 'multi_face':
+        return backendMessage.isNotEmpty
+            ? backendMessage
+            : 'Terdeteksi lebih dari satu wajah. Gunakan foto dengan hanya satu wajah saja.';
+      case 'quality_failed':
+        if (backendMessage.isNotEmpty) {
+          return backendMessage;
+        }
+        return 'Kualitas foto belum memenuhi syarat (terlalu buram, gelap, atau terlalu terang). Silakan ambil foto ulang di tempat terang.';
+      case 'orientation_uncertain':
+        return backendMessage.isNotEmpty
+            ? backendMessage
+            : 'Orientasi wajah tidak dapat dipastikan. Pastikan posisi wajah tegak menghadap kamera.';
+      case 'skin_roi_invalid':
+        return backendMessage.isNotEmpty
+            ? backendMessage
+            : 'Area kulit wajah tidak dapat diekstrak dengan baik. Pastikan wajah tidak tertutup dan pencahayaan merata.';
+      case 'file_too_large':
+        return backendMessage.isNotEmpty
+            ? backendMessage
+            : 'Ukuran foto melebihi batas maksimal 10 MB. Gunakan foto dengan ukuran lebih kecil.';
+      case 'invalid_image':
+        return backendMessage.isNotEmpty
+            ? backendMessage
+            : 'File gambar rusak atau format tidak didukung. Gunakan foto JPG atau PNG yang valid.';
+      case 'service_unavailable':
+        return backendMessage.isNotEmpty
+            ? backendMessage
+            : 'Layanan AI sedang belum siap. Coba beberapa saat lagi.';
+      default:
+        if (backendMessage.isNotEmpty) return backendMessage;
+        return 'Analisis gagal diproses oleh server (HTTP $statusCode). Silakan coba lagi.';
+    }
   }
 
   /// 3b. Fase 7: Membuat Signed URL sementara untuk file pada bucket privat Supabase Storage.
@@ -988,32 +1165,6 @@ class ApiService {
     return createSignedPhotoUrl(
       bucket: 'profile-photos',
       path: targetPath,
-    );
-  }
-
-  static AnalysisResultModel _localFallbackFromBytes(Uint8List bytes) {
-    int sum = 0;
-    for (int i = 0; i < bytes.length; i += 17) {
-      sum += bytes[i];
-    }
-    final avg = (sum % 255);
-    final skinTone = avg > 170
-        ? 'Light'
-        : avg > 95
-            ? 'Medium'
-            : 'Deep';
-    final isWarm = (sum % 2) == 0;
-    return AnalysisResultModel(
-      skinTone: skinTone,
-      skinToneHex: skinTone == 'Light'
-          ? 0xFFD9AE94
-          : skinTone == 'Medium'
-              ? 0xFF8C6258
-              : 0xFF54382E,
-      undertone: isWarm ? 'Warm' : 'Cool',
-      undertoneHex: isWarm ? 0xFFDEC4A1 : 0xFFE8C7C8,
-      personalColor: isWarm ? 'Warm Autumn' : 'Cool Summer',
-      isPremiumLocked: true,
     );
   }
 

@@ -15,6 +15,7 @@ class LoadingPage extends StatefulWidget {
   final String userEmail;
   final String? userId;
   final ValueChanged<AnalysisResultModel> onFinish;
+  final VoidCallback? onRetakePhoto;
   final Duration autoTransitionDelay;
   final Future<AnalysisResultModel> Function()? analyzerOverride;
 
@@ -24,6 +25,7 @@ class LoadingPage extends StatefulWidget {
     this.userEmail = 'yumna@gmail.com',
     this.userId,
     required this.onFinish,
+    this.onRetakePhoto,
     this.autoTransitionDelay = const Duration(milliseconds: 250),
     this.analyzerOverride,
   });
@@ -37,6 +39,9 @@ class _LoadingPageState extends State<LoadingPage> {
   String _statusText = 'Memeriksa pencahayaan dan area wajah...';
   bool _isAnalyzing = true;
   bool _hasStartedAnalysis = false;
+  String? _errorCode;
+  String? _errorMessage;
+  List<String> _errorWarnings = const [];
   Timer? _transitionTimer;
 
   @override
@@ -51,6 +56,45 @@ class _LoadingPageState extends State<LoadingPage> {
     super.dispose();
   }
 
+  void _retryAnalysis() {
+    _transitionTimer?.cancel();
+    setState(() {
+      _hasStartedAnalysis = false;
+      _isAnalyzing = true;
+      _progress = 0.25;
+      _statusText = 'Memeriksa pencahayaan dan area wajah...';
+      _errorCode = null;
+      _errorMessage = null;
+      _errorWarnings = const [];
+    });
+    _runAnalysis();
+  }
+
+  String _errorTitleForCode(String? code) {
+    switch (code) {
+      case 'no_face':
+        return 'Wajah Tidak Terdeteksi';
+      case 'multi_face':
+        return 'Terdeteksi Lebih dari Satu Wajah';
+      case 'quality_failed':
+        return 'Kualitas Foto Belum Memenuhi Syarat';
+      case 'orientation_uncertain':
+        return 'Orientasi Wajah Tidak Pasti';
+      case 'skin_roi_invalid':
+        return 'Area Kulit Wajah Tidak Terbaca';
+      case 'file_too_large':
+        return 'Ukuran Foto Terlalu Besar';
+      case 'invalid_image':
+        return 'Foto Tidak Valid';
+      case 'server_unreachable':
+      case 'timeout':
+      case 'network_error':
+        return 'Server Analisis Tidak Terjangkau';
+      default:
+        return 'Analisis Tidak Dapat Diselesaikan';
+    }
+  }
+
   Future<void> _runAnalysis() async {
     if (_hasStartedAnalysis) return;
     _hasStartedAnalysis = true;
@@ -63,18 +107,45 @@ class _LoadingPageState extends State<LoadingPage> {
 
     setState(() {
       _progress = 0.45;
-      _statusText = 'Mengenali karakter skin tone dan undertone...';
+      _statusText = 'Menganalisis skin tone dan personal color...';
     });
 
-    final rawResult = widget.analyzerOverride != null
-        ? await widget.analyzerOverride!()
-        : await ApiService.analyzeFacePhoto(
-            payload?.imagePath ?? 'kamera_wajah.png',
-            imageBytes: payload?.imageBytes,
-            sampleKey: payload?.sampleKey ?? 'sample_medium_warm',
-            analysisId: analysisId,
-            email: widget.userEmail,
-          );
+    late final AnalysisResultModel rawResult;
+    try {
+      rawResult = widget.analyzerOverride != null
+          ? await widget.analyzerOverride!()
+          : await ApiService.analyzeFacePhoto(
+              payload?.imagePath ?? 'kamera_wajah.png',
+              imageBytes: payload?.imageBytes,
+              sampleKey: payload?.sampleKey ?? 'sample_medium_warm',
+              analysisId: analysisId,
+              email: widget.userEmail,
+            );
+    } on AiAnalysisException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isAnalyzing = false;
+        _progress = 0.0;
+        _errorCode = e.errorCode;
+        _errorMessage = e.message;
+        _errorWarnings = e.qualityWarnings;
+        _statusText = e.message;
+      });
+      return;
+    } catch (e) {
+      if (!mounted) return;
+      final msg =
+          'Terjadi kendala saat menganalisis foto. Silakan coba lagi atau ambil foto ulang. ($e)';
+      setState(() {
+        _isAnalyzing = false;
+        _progress = 0.0;
+        _errorCode = 'unexpected_error';
+        _errorMessage = msg;
+        _errorWarnings = const [];
+        _statusText = msg;
+      });
+      return;
+    }
 
     if (!mounted) return;
     setState(() {
@@ -254,6 +325,8 @@ class _LoadingPageState extends State<LoadingPage> {
 
   @override
   Widget build(BuildContext context) {
+    final bool hasError = _errorMessage != null && _errorMessage!.isNotEmpty;
+
     return Column(
       children: [
         const SizedBox(height: 8),
@@ -268,62 +341,157 @@ class _LoadingPageState extends State<LoadingPage> {
         ),
         const SizedBox(height: 16),
 
-        // Kotak Pink Ikon Pemindaian Wajah sesuai identitas visual COCOKIN
+        // Kotak Ikon Status Analisis
         Container(
           width: double.infinity,
           height: 125,
           decoration: BoxDecoration(
-            color: CocokinColors.bgSoftPink,
+            color: hasError
+                ? const Color(0xFFFBEAEA)
+                : CocokinColors.bgSoftPink,
             borderRadius: BorderRadius.circular(18),
+            border: hasError
+                ? Border.all(color: const Color(0xFFE2B3B3))
+                : null,
           ),
           alignment: Alignment.center,
           child: Icon(
-            _isAnalyzing
-                ? Icons.tag_faces_outlined
-                : Icons.check_circle_outline_rounded,
+            hasError
+                ? Icons.error_outline_rounded
+                : (_isAnalyzing
+                    ? Icons.tag_faces_outlined
+                    : Icons.check_circle_outline_rounded),
             size: 52,
-            color: CocokinColors.primaryMauve,
+            color: hasError
+                ? const Color(0xFF9E3A3A)
+                : CocokinColors.primaryMauve,
           ),
         ),
         const SizedBox(height: 22),
 
         Text(
-          _isAnalyzing ? 'Sedang mengenali warna\nterbaikmu' : 'Analisis Selesai!',
+          hasError
+              ? _errorTitleForCode(_errorCode)
+              : (_isAnalyzing
+                  ? 'Sedang mengenali warna\nterbaikmu'
+                  : 'Analisis Selesai!'),
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w700,
-            color: CocokinColors.textDark,
+            color: hasError
+                ? const Color(0xFF8C2D2D)
+                : CocokinColors.textDark,
           ),
         ),
         const SizedBox(height: 8),
         Text(
-          _statusText,
+          hasError ? _errorMessage! : _statusText,
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 12.5, color: CocokinColors.textBody),
         ),
-        const SizedBox(height: 24),
 
-        const Text(
-          'Menganalisis warna kulitmu...',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: CocokinColors.textBody,
-          ),
-        ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(99),
-          child: LinearProgressIndicator(
-            value: _progress,
-            minHeight: 6,
-            backgroundColor: CocokinColors.borderLight,
-            valueColor: const AlwaysStoppedAnimation<Color>(
-              CocokinColors.primaryMauve,
+        if (hasError && _errorWarnings.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF8EE),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE7D3B3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: _errorWarnings
+                  .map(
+                    (w) => Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        '• $w',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: CocokinColors.textBody,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
             ),
           ),
-        ),
+        ],
+
+        const SizedBox(height: 24),
+
+        if (hasError) ...[
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                if (widget.onRetakePhoto != null) {
+                  widget.onRetakePhoto!();
+                } else {
+                  Navigator.maybePop(context);
+                }
+              },
+              icon: const Icon(Icons.camera_alt_outlined, size: 17),
+              label: const Text(
+                'Ambil Foto Ulang',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: CocokinColors.primaryMauve,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _retryAnalysis,
+              icon: const Icon(Icons.refresh_rounded, size: 17),
+              label: const Text(
+                'Coba Lagi',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: CocokinColors.textDark,
+                side: const BorderSide(color: CocokinColors.borderCard),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+        ] else ...[
+          const Text(
+            'Menganalisis warna kulitmu...',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: CocokinColors.textBody,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: _progress,
+              minHeight: 6,
+              backgroundColor: CocokinColors.borderLight,
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                CocokinColors.primaryMauve,
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 24),
       ],
     );

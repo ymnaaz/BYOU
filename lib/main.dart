@@ -491,7 +491,9 @@ class _MainMobileShellState extends State<MainMobileShell>
       SnackBar(
         backgroundColor: CocokinColors.textDark,
         content: Text(
-          'Menggunakan hasil analisis ${session.skinTone} • ${session.undertone} sebagai acuan produk.',
+          AnalysisResultModel.isDeferredUndertoneValue(session.undertone)
+              ? 'Menggunakan hasil analisis ${session.skinTone} • ${session.personalColor} sebagai acuan produk.'
+              : 'Menggunakan hasil analisis ${session.skinTone} • ${session.undertone} sebagai acuan produk.',
           style: const TextStyle(fontSize: 12),
         ),
         duration: const Duration(seconds: 2),
@@ -957,6 +959,7 @@ class _MainMobileShellState extends State<MainMobileShell>
           capturePayload: _capturedPayload,
           userEmail: _currentUserEmail,
           userId: loggedInUserId,
+          onRetakePhoto: () => navigateTo('kamera'),
           onFinish: (result) {
             setState(() {
               _latestAnalysisResult = result;

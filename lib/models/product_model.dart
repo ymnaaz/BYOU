@@ -77,6 +77,84 @@ class AnalysisResultModel {
   /// agar aman disimpan pada kolom PostgreSQL `INTEGER` (`int4`) tanpa overflow `22003`.
   static int toDbRgbInt(int hex) => hex & 0xFFFFFF;
 
+  static const String deferredUndertoneLabel = 'Belum Tersedia';
+  static const int deferredUndertoneHex = 0xFFD9D3CE;
+
+  static bool isDeferredUndertoneValue(String? value) {
+    final normalized = (value ?? '').trim().toLowerCase();
+    return normalized.isEmpty ||
+        normalized == 'deferred' ||
+        normalized == 'belum tersedia' ||
+        normalized == 'segera hadir' ||
+        normalized == 'pending' ||
+        normalized == 'null' ||
+        normalized == 'n/a';
+  }
+
+  static int parseHexColorString(String? hexStr, {int fallback = 0xFF8C6258}) {
+    if (hexStr == null || hexStr.trim().isEmpty) return fallback;
+    final cleaned = hexStr.trim().replaceFirst('#', '');
+    final parsed = int.tryParse(cleaned, radix: 16);
+    if (parsed == null) return fallback;
+    return normalizeOpaqueColorHex(parsed);
+  }
+
+  static List<Map<String, dynamic>> defaultPaletteForPersonalColor(
+    String personalColor,
+  ) {
+    final lower = personalColor.trim().toLowerCase();
+    if (lower.contains('spring')) {
+      return const [
+        {'name': 'Warm Coral', 'hex': 0xFFE67E66},
+        {'name': 'Golden Peach', 'hex': 0xFFF2B38A},
+        {'name': 'Fresh Mint', 'hex': 0xFF8BC4A6},
+        {'name': 'Sunny Camel', 'hex': 0xFFD29B63},
+      ];
+    }
+    if (lower.contains('summer')) {
+      return const [
+        {'name': 'Soft Rose', 'hex': 0xFFC98B9A},
+        {'name': 'Dusty Mauve', 'hex': 0xFF9F7A8E},
+        {'name': 'Powder Blue', 'hex': 0xFF8EA9C1},
+        {'name': 'Cool Cocoa', 'hex': 0xFF7D6266},
+      ];
+    }
+    if (lower.contains('winter')) {
+      return const [
+        {'name': 'Berry Crimson', 'hex': 0xFF8F2442},
+        {'name': 'Plum Wine', 'hex': 0xFF632B4F},
+        {'name': 'Royal Navy', 'hex': 0xFF283A63},
+        {'name': 'Icy Taupe', 'hex': 0xFFA69CA2},
+      ];
+    }
+    return const [
+      {'name': 'Deep Espresso', 'hex': 0xFF6B381B},
+      {'name': 'Warm Caramel', 'hex': 0xFFC6946E},
+      {'name': 'Soft Sand Peach', 'hex': 0xFFE1BBA0},
+      {'name': 'Muted Sage Olive', 'hex': 0xFF8EAE86},
+    ];
+  }
+
+  static String defaultSummaryForPersonalColor(
+    String personalColor,
+    String skinTone,
+  ) {
+    final lower = personalColor.trim().toLowerCase();
+    if (lower.contains('spring')) {
+      return 'Palet warna Spring bernuansa cerah dan segar yang selaras dengan skin tone $skinTone.';
+    }
+    if (lower.contains('summer')) {
+      return 'Palet warna Summer bernuansa lembut dan sejuk yang selaras dengan skin tone $skinTone.';
+    }
+    if (lower.contains('winter')) {
+      return 'Palet warna Winter bernuansa tegas dan kontras yang selaras dengan skin tone $skinTone.';
+    }
+    if (lower.contains('autumn')) {
+      return 'Palet warna Autumn bernuansa hangat dan earthy yang selaras dengan skin tone $skinTone.';
+    }
+    return 'Palet warna referensi yang selaras dengan karakteristik skin tone $skinTone.';
+  }
+
   final String? analysisId;
   final String? photoUrl;
   final String? photoPath;
@@ -89,12 +167,19 @@ class AnalysisResultModel {
   final String personalColor;
   final String summary;
   final String confidence;
+  final double? skinToneConfidence;
+  final double? personalColorConfidence;
+  final String? qualityStatus;
+  final List<String> qualityWarnings;
+  final String? modelStatus;
   final List<Map<String, dynamic>> palette;
   final Map<String, dynamic>? metrics;
   final bool isPremiumLocked;
   final bool isSavedToHistory;
   final String? historySaveError;
   final List<AnalysisRecommendationRef> recommendations;
+
+  bool get isUndertoneDeferred => isDeferredUndertoneValue(undertone);
 
   const AnalysisResultModel({
     this.analysisId,
@@ -109,7 +194,12 @@ class AnalysisResultModel {
     required this.personalColor,
     this.summary =
         'Palet warna hangat dengan nuansa earthy yang bisa kamu jadikan referensi.',
-    this.confidence = '85.0%',
+    this.confidence = '',
+    this.skinToneConfidence,
+    this.personalColorConfidence,
+    this.qualityStatus,
+    this.qualityWarnings = const [],
+    this.modelStatus,
     this.palette = const [
       {'name': 'Deep Espresso', 'hex': 0xFF6B381B},
       {'name': 'Warm Caramel', 'hex': 0xFFC6946E},
@@ -136,6 +226,11 @@ class AnalysisResultModel {
     String? personalColor,
     String? summary,
     String? confidence,
+    double? skinToneConfidence,
+    double? personalColorConfidence,
+    String? qualityStatus,
+    List<String>? qualityWarnings,
+    String? modelStatus,
     List<Map<String, dynamic>>? palette,
     Map<String, dynamic>? metrics,
     bool? isPremiumLocked,
@@ -157,6 +252,12 @@ class AnalysisResultModel {
       personalColor: personalColor ?? this.personalColor,
       summary: summary ?? this.summary,
       confidence: confidence ?? this.confidence,
+      skinToneConfidence: skinToneConfidence ?? this.skinToneConfidence,
+      personalColorConfidence:
+          personalColorConfidence ?? this.personalColorConfidence,
+      qualityStatus: qualityStatus ?? this.qualityStatus,
+      qualityWarnings: qualityWarnings ?? this.qualityWarnings,
+      modelStatus: modelStatus ?? this.modelStatus,
       palette: palette ?? this.palette,
       metrics: metrics ?? this.metrics,
       isPremiumLocked: isPremiumLocked ?? this.isPremiumLocked,
@@ -182,6 +283,12 @@ class AnalysisResultModel {
       'personalColor': personalColor,
       'summary': summary,
       'confidence': confidence,
+      if (skinToneConfidence != null) 'skinToneConfidence': skinToneConfidence,
+      if (personalColorConfidence != null)
+        'personalColorConfidence': personalColorConfidence,
+      if (qualityStatus != null) 'qualityStatus': qualityStatus,
+      if (qualityWarnings.isNotEmpty) 'qualityWarnings': qualityWarnings,
+      if (modelStatus != null) 'modelStatus': modelStatus,
       'palette': palette,
       if (metrics != null) 'metrics': metrics,
       'isPremiumLocked': isPremiumLocked,
@@ -191,21 +298,106 @@ class AnalysisResultModel {
     };
   }
 
+  /// Parser khusus respons resmi FastAPI `POST /api/v1/analyze` (BYOU-AI MVP).
+  factory AnalysisResultModel.fromAnalyzeApiJson(Map<String, dynamic> json) {
+    final skinToneObj = json['skin_tone'] is Map
+        ? Map<String, dynamic>.from(json['skin_tone'] as Map)
+        : const <String, dynamic>{};
+    final personalColorObj = json['personal_color'] is Map
+        ? Map<String, dynamic>.from(json['personal_color'] as Map)
+        : const <String, dynamic>{};
+    final undertoneObj = json['undertone'] is Map
+        ? Map<String, dynamic>.from(json['undertone'] as Map)
+        : const <String, dynamic>{};
+
+    final skinToneLabel = (skinToneObj['label'] ?? '').toString().trim();
+    final personalColorLabel =
+        (personalColorObj['label'] ?? '').toString().trim();
+
+    final skinToneConf = (skinToneObj['confidence'] as num?)?.toDouble();
+    final personalColorConf =
+        (personalColorObj['confidence'] as num?)?.toDouble();
+
+    final rawSkinHexStr = skinToneObj['hex']?.toString();
+    final defaultSkinHex = skinToneLabel.toLowerCase() == 'light'
+        ? 0xFFD9AE94
+        : skinToneLabel.toLowerCase() == 'deep'
+            ? 0xFF54382E
+            : 0xFF8C6258;
+    final resolvedSkinHex =
+        parseHexColorString(rawSkinHexStr, fallback: defaultSkinHex);
+
+    final rawUndertoneStatus =
+        (undertoneObj['status'] ?? 'deferred').toString().trim().toLowerCase();
+    final rawUndertoneLabel = undertoneObj['label']?.toString().trim();
+    final bool undertoneDeferred = rawUndertoneStatus == 'deferred' ||
+        isDeferredUndertoneValue(rawUndertoneLabel);
+    final resolvedUndertone =
+        undertoneDeferred ? deferredUndertoneLabel : rawUndertoneLabel!;
+
+    final warningsRaw = json['quality_warnings'];
+    final parsedWarnings = warningsRaw is List
+        ? warningsRaw
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList()
+        : const <String>[];
+
+    final confidenceStr = skinToneConf != null
+        ? '${(skinToneConf * 100).toStringAsFixed(1)}%'
+        : '';
+
+    return AnalysisResultModel(
+      skinTone: skinToneLabel,
+      skinToneHex: resolvedSkinHex,
+      undertone: resolvedUndertone,
+      undertoneHex: deferredUndertoneHex,
+      personalColor: personalColorLabel,
+      summary: defaultSummaryForPersonalColor(
+        personalColorLabel,
+        skinToneLabel,
+      ),
+      confidence: confidenceStr,
+      skinToneConfidence: skinToneConf,
+      personalColorConfidence: personalColorConf,
+      qualityStatus: json['quality_status']?.toString(),
+      qualityWarnings: parsedWarnings,
+      modelStatus: json['model_status']?.toString(),
+      palette: defaultPaletteForPersonalColor(personalColorLabel),
+      isPremiumLocked: true,
+    );
+  }
+
   factory AnalysisResultModel.fromJson(Map<String, dynamic> json) {
+    // Jika payload berasal langsung dari FastAPI `/api/v1/analyze` (nested object)
+    if (json['skin_tone'] is Map || json['personal_color'] is Map) {
+      return AnalysisResultModel.fromAnalyzeApiJson(json);
+    }
+
     final rawPalette = json['palette'] as List?;
+    final parsedSkinTone =
+        (json['skinTone'] ?? json['skin_tone']) as String? ?? 'Medium';
+    final parsedPersonalColor =
+        (json['personalColor'] ?? json['personal_color']) as String? ??
+            'Autumn';
     final parsedPalette = rawPalette != null
         ? rawPalette
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList()
-        : const [
-            {'name': 'Deep Espresso', 'hex': 0xFF6B381B},
-            {'name': 'Warm Caramel', 'hex': 0xFFC6946E},
-            {'name': 'Soft Sand Peach', 'hex': 0xFFE1BBA0},
-            {'name': 'Muted Sage Olive', 'hex': 0xFF8EAE86},
-          ];
+        : defaultPaletteForPersonalColor(parsedPersonalColor);
 
     final rawSkinHex = (json['skinToneHex'] ?? json['skin_tone_hex']) as num?;
     final rawUtHex = (json['undertoneHex'] ?? json['undertone_hex']) as num?;
+    final rawUndertone = json['undertone'] as String?;
+    final bool utDeferred = isDeferredUndertoneValue(rawUndertone);
+    final rawWarnings =
+        (json['qualityWarnings'] ?? json['quality_warnings']) as List?;
+    final parsedWarnings = rawWarnings != null
+        ? rawWarnings
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList()
+        : const <String>[];
     final rawRecs = json['recommendations'] as List?;
     final parsedRecs = rawRecs != null
         ? rawRecs
@@ -230,20 +422,26 @@ class AnalysisResultModel {
               json['date'] ??
               json['tanggal_analisis'])
           ?.toString(),
-      skinTone: (json['skinTone'] ?? json['skin_tone']) as String? ?? 'Medium',
+      skinTone: parsedSkinTone,
       skinToneHex: rawSkinHex != null
           ? normalizeOpaqueColorHex(rawSkinHex.toInt())
           : 0xFF8C6258,
-      undertone: json['undertone'] as String? ?? 'Warm',
+      undertone: utDeferred ? deferredUndertoneLabel : rawUndertone!,
       undertoneHex: rawUtHex != null
           ? normalizeOpaqueColorHex(rawUtHex.toInt())
-          : 0xFFDEC4A1,
-      personalColor:
-          (json['personalColor'] ?? json['personal_color']) as String? ??
-              'Warm Autumn',
+          : (utDeferred ? deferredUndertoneHex : 0xFFDEC4A1),
+      personalColor: parsedPersonalColor,
       summary: (json['summary'] ?? json['karakteristik']) as String? ??
-          'Palet warna referensi yang selaras dengan karakteristik rona kulitmu.',
-      confidence: json['confidence'] as String? ?? '85.0%',
+          defaultSummaryForPersonalColor(parsedPersonalColor, parsedSkinTone),
+      confidence: json['confidence'] as String? ?? '',
+      skinToneConfidence:
+          (json['skinToneConfidence'] as num?)?.toDouble(),
+      personalColorConfidence:
+          (json['personalColorConfidence'] as num?)?.toDouble(),
+      qualityStatus:
+          (json['qualityStatus'] ?? json['quality_status'])?.toString(),
+      qualityWarnings: parsedWarnings,
+      modelStatus: (json['modelStatus'] ?? json['model_status'])?.toString(),
       palette: parsedPalette,
       metrics: json['metrics'] != null
           ? Map<String, dynamic>.from(json['metrics'] as Map)

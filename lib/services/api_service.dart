@@ -44,29 +44,67 @@ class UploadedPhotoResult {
 /// 1. Supabase Cloud SDK (Auth, PostgreSQL, Storage Privat, Edge Functions) via `--dart-define`
 /// 2. BYOU-AI FastAPI Backend (`http://<serverHost>:8000/api/v1/analyze`) untuk deteksi Skin Tone & Personal Color
 class ApiService {
+  static const String _envAiUrl =
+      String.fromEnvironment('BYOU_AI_URL', defaultValue: '');
   static const String _envAiHost =
       String.fromEnvironment('BYOU_AI_HOST', defaultValue: 'localhost');
 
-  /// Host server BYOU-AI FastAPI.
-  /// Untuk perangkat Android fisik, isi dengan IP LAN laptop pada Wi-Fi yang sama
+  /// URL dasar penuh server BYOU-AI (opsional, seperti `DAUNKU_AI_URL`).
+  /// Mendukung URL HTTPS penuh (ngrok, Cloudflare Tunnel, Hugging Face Spaces, Railway, dll.)
+  /// via `--dart-define=BYOU_AI_URL=https://...` atau `--dart-define=BYOU_AI_HOST=https://...`.
+  static String? _fullBaseUrl = _initialFullBaseUrl();
+
+  static String? _initialFullBaseUrl() {
+    final fromUrl = _envAiUrl.trim();
+    if (fromUrl.startsWith('http://') || fromUrl.startsWith('https://')) {
+      return _trimTrailingSlash(fromUrl);
+    }
+    final fromHost = _envAiHost.trim();
+    if (fromHost.startsWith('http://') || fromHost.startsWith('https://')) {
+      return _trimTrailingSlash(fromHost);
+    }
+    return null;
+  }
+
+  static String _trimTrailingSlash(String raw) {
+    var trimmed = raw.trim();
+    while (trimmed.endsWith('/')) {
+      trimmed = trimmed.substring(0, trimmed.length - 1);
+    }
+    return trimmed;
+  }
+
+  /// Host server BYOU-AI FastAPI (fallback jika tidak menggunakan URL penuh).
+  /// Untuk perangkat Android fisik di Wi-Fi sama, isi dengan IP LAN laptop
   /// (mis. `192.168.1.x`) melalui pengaturan koneksi server atau `--dart-define=BYOU_AI_HOST=...`.
   static String serverHost = _envAiHost;
   static int serverPort = 8000;
 
-  static String get localAiUrl =>
-      'http://$serverHost:$serverPort/api/v1/analyze';
+  static String get aiBaseUrl =>
+      _fullBaseUrl ?? 'http://$serverHost:$serverPort';
 
-  static String get aiHealthUrl =>
-      'http://$serverHost:$serverPort/api/v1/health';
+  static String get localAiUrl => '$aiBaseUrl/api/v1/analyze';
+
+  static String get aiHealthUrl => '$aiBaseUrl/api/v1/health';
 
   static void setServerHost(String host) {
-    final cleaned = host
-        .trim()
-        .replaceAll('http://', '')
-        .replaceAll('https://', '')
-        .split('/')
-        .first
-        .trim();
+    final trimmed = host.trim();
+    if (trimmed.isEmpty) return;
+
+    if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
+      final uri = Uri.tryParse(trimmed);
+      if (uri != null && uri.host.isNotEmpty) {
+        _fullBaseUrl = _trimTrailingSlash(trimmed);
+        serverHost = uri.host;
+        if (uri.hasPort) {
+          serverPort = uri.port;
+        }
+        return;
+      }
+    }
+
+    _fullBaseUrl = null;
+    final cleaned = trimmed.split('/').first.trim();
     if (cleaned.isEmpty) return;
 
     final parts = cleaned.split(':');

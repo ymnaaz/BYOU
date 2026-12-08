@@ -14,7 +14,9 @@ import 'halaman/detail_riwayat_page.dart';
 import 'halaman/riwayat_page.dart';
 import 'halaman/profil_page.dart';
 import 'halaman/premium_page.dart';
+import 'halaman/admin_page.dart';
 import 'models/product_model.dart';
+import 'services/admin_data_service.dart';
 import 'services/analysis_history_store.dart';
 import 'services/api_service.dart';
 import 'services/app_storage_helper.dart';
@@ -90,6 +92,8 @@ class _MainMobileShellState extends State<MainMobileShell>
   AnalysisHistorySession? _selectedHistorySession;
 
   bool get isPremiumUser => accountType == AccountType.premium;
+  bool _isAdminUser = false;
+  bool _isRefreshingAdminRole = false;
   AnalysisResultModel? _latestAnalysisResult;
   StreamSubscription<AuthState>? _authSubscription;
 
@@ -102,6 +106,7 @@ class _MainMobileShellState extends State<MainMobileShell>
     _restoreSupabaseAuthSession();
     if (_hasValidActiveSession) {
       _refreshMembershipFromSupabase();
+      _refreshAdminRoleFromSupabase();
       if (_latestAnalysisResult == null) {
         _syncLatestAnalysisFromHistory();
       }
@@ -163,6 +168,8 @@ class _MainMobileShellState extends State<MainMobileShell>
     final name = (profile['name'] as String? ?? '').trim();
     final email = (profile['email'] as String? ?? '').trim().toLowerCase();
     final isPremium = profile['isPremium'] == true;
+    final serverIsAdmin =
+        (profile['role'] as String? ?? 'user').trim().toLowerCase() == 'admin';
     final resolvedType = isPremium ? AccountType.premium : AccountType.free;
 
     if (email.isNotEmpty) {
@@ -176,7 +183,14 @@ class _MainMobileShellState extends State<MainMobileShell>
       loggedInProfilePhotoPath ??=
           email.isNotEmpty ? AppStorageHelper.getProfilePhotoPath(email) : null;
       accountType = resolvedType;
+      _isAdminUser = serverIsAdmin;
+      if (!_isAdminUser && currentPage == 'admin') {
+        currentPage = 'beranda';
+      }
     });
+    debugPrint(
+      '[AdminAuth] _restoreSupabaseAuthSession: uid=$loggedInUserId | role=${profile['role']} | _isAdminUser=$_isAdminUser | currentPage=$currentPage',
+    );
     _saveSessionState();
 
     if (_latestAnalysisResult == null) {
@@ -237,6 +251,31 @@ class _MainMobileShellState extends State<MainMobileShell>
     }
   }
 
+  /// Memverifikasi hak akses Admin langsung ke server (`public.profiles.role == 'admin'`).
+  /// Tidak pernah disimpan ke file sesi lokal agar tidak dapat dimanipulasi dari client.
+  Future<void> _refreshAdminRoleFromSupabase() async {
+    if (loggedInUser == null || _isRefreshingAdminRole) return;
+    _isRefreshingAdminRole = true;
+    try {
+      final verifiedAdmin =
+          await AdminDataService.gateway.verifyCurrentUserIsAdmin();
+      if (!mounted || loggedInUser == null) return;
+      debugPrint(
+        '[AdminAuth] _refreshAdminRoleFromSupabase: uid=$loggedInUserId | verifiedAdmin=$verifiedAdmin | prev=$_isAdminUser | page=$currentPage',
+      );
+      if (verifiedAdmin != _isAdminUser) {
+        setState(() {
+          _isAdminUser = verifiedAdmin;
+          if (!_isAdminUser && currentPage == 'admin') {
+            currentPage = 'beranda';
+          }
+        });
+      }
+    } finally {
+      _isRefreshingAdminRole = false;
+    }
+  }
+
   @override
   void dispose() {
     _authSubscription?.cancel();
@@ -261,8 +300,9 @@ class _MainMobileShellState extends State<MainMobileShell>
     final file = _getSessionFile();
     if (file == null) return;
     try {
-      final String persistedPage =
-          currentPage == 'loading' ? 'hasil' : currentPage;
+      final String persistedPage = currentPage == 'loading'
+          ? 'hasil'
+          : (currentPage == 'admin' ? 'profil' : currentPage);
       final payload = <String, dynamic>{
         'loggedInUser': loggedInUser,
         'loggedInEmail': loggedInEmail,
@@ -383,10 +423,14 @@ class _MainMobileShellState extends State<MainMobileShell>
           'riwayat',
           'detail_riwayat',
           'premium',
+          'admin',
         };
         currentPage = protectedPages.contains(savedPage) ? 'beranda' : savedPage;
       } else {
-        if (savedPage == 'detail_riwayat' && _selectedHistorySession == null) {
+        if (savedPage == 'admin') {
+          currentPage = 'profil';
+        } else if (savedPage == 'detail_riwayat' &&
+            _selectedHistorySession == null) {
           currentPage = 'riwayat';
         } else if (savedPage == 'hasil' && _latestAnalysisResult == null) {
           currentPage = 'beranda';
@@ -420,6 +464,8 @@ class _MainMobileShellState extends State<MainMobileShell>
     final name = (userData['name'] as String? ?? '').trim();
     final email = (userData['email'] as String? ?? '').trim().toLowerCase();
     final serverIsPremium = userData['isPremium'] == true;
+    final serverIsAdmin =
+        (userData['role'] as String? ?? 'user').trim().toLowerCase() == 'admin';
     final effectiveEmail = email.isNotEmpty
         ? email
         : '${name.toLowerCase().replaceAll(' ', '')}@gmail.com';
@@ -439,10 +485,21 @@ class _MainMobileShellState extends State<MainMobileShell>
       loggedInProfilePhotoPath =
           AppStorageHelper.getProfilePhotoPath(effectiveEmail);
       accountType = resolvedType;
-      currentPage = _redirectAfterLogin;
+      _isAdminUser = serverIsAdmin;
+      if (serverIsAdmin) {
+        currentPage = 'admin';
+      } else {
+        currentPage = _redirectAfterLogin == 'admin'
+            ? 'beranda'
+            : _redirectAfterLogin;
+      }
     });
+    debugPrint(
+      '[AdminAuth] _handleAuthSuccess: uid=$userId | role=${userData['role']} | _isAdminUser=$_isAdminUser | currentPage=$currentPage',
+    );
     _saveSessionState();
     _refreshMembershipFromSupabase();
+    _refreshAdminRoleFromSupabase();
     _syncLatestAnalysisFromHistory();
   }
 
@@ -531,6 +588,7 @@ class _MainMobileShellState extends State<MainMobileShell>
     loggedInUserId = null;
     loggedInProfilePhotoPath = null;
     accountType = AccountType.free;
+    _isAdminUser = false;
     _capturedPayload = null;
     _selectedHistorySession = null;
     _latestAnalysisResult = null;
@@ -644,8 +702,10 @@ class _MainMobileShellState extends State<MainMobileShell>
   }
 
   void navigateTo(String page) {
-    final bool needsAuth =
-        page == 'kamera' || page == 'riwayat' || page == 'detail_riwayat';
+    final bool needsAuth = page == 'kamera' ||
+        page == 'riwayat' ||
+        page == 'detail_riwayat' ||
+        page == 'admin';
     final bool hasValidAuth = _hasValidActiveSession;
 
     if (needsAuth && !hasValidAuth && loggedInUser != null) {
@@ -653,6 +713,19 @@ class _MainMobileShellState extends State<MainMobileShell>
         '[History] Navigasi ke "$page" ditolak karena Supabase auth.currentUser == null; sesi lokal dibersihkan.',
       );
       _clearSessionState();
+    }
+
+    if (page == 'admin' && hasValidAuth && !_isAdminUser) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFF9E3A3A),
+          content: Text(
+            'Akses ditolak: halaman ini hanya dapat dibuka oleh Admin BYOU.',
+            style: TextStyle(fontSize: 12),
+          ),
+        ),
+      );
+      return;
     }
 
     setState(() {
@@ -701,6 +774,8 @@ class _MainMobileShellState extends State<MainMobileShell>
       } else if (currentPage == 'detail_riwayat') {
         currentPage = 'riwayat';
       } else if (currentPage == 'carakerja') {
+        currentPage = 'profil';
+      } else if (currentPage == 'admin') {
         currentPage = 'profil';
       } else if (currentPage == 'premium') {
         currentPage = _pageBeforePremium;
@@ -879,6 +954,8 @@ class _MainMobileShellState extends State<MainMobileShell>
         return 'Cara Kerja';
       case 'premium':
         return 'BYOU Premium';
+      case 'admin':
+        return 'Admin Panel';
       default:
         return '';
     }
@@ -1176,12 +1253,19 @@ class _MainMobileShellState extends State<MainMobileShell>
           onPaymentVerified: _handleMidtransPaymentVerified,
           onBack: handleBack,
         );
+      case 'admin':
+        return AdminPage(
+          adminName: loggedInUser,
+          adminEmail: loggedInUser != null ? _currentUserEmail : null,
+          onExitAdmin: () => navigateTo('profil'),
+        );
       case 'profil':
         return ProfilPage(
           userName: loggedInUser,
           userEmail: loggedInUser != null ? _currentUserEmail : null,
           profilePhotoPath: loggedInProfilePhotoPath,
           isPremium: isPremiumUser,
+          isAdmin: _isAdminUser,
           onLogin: () {
             _redirectAfterLogin = 'profil';
             navigateTo('login');
@@ -1191,6 +1275,8 @@ class _MainMobileShellState extends State<MainMobileShell>
           onOpenCaraKerja: () => navigateTo('carakerja'),
           onOpenPremiumPage: _openPremiumPage,
           onUnlockPremium: _openPremiumPage,
+          onOpenAdminPanel:
+              _isAdminUser ? () => navigateTo('admin') : null,
           onDeleteAccount: _handleDeleteAccount,
           onProfileUpdated: _handleProfileUpdated,
         );
@@ -1251,16 +1337,22 @@ class _MainMobileShellState extends State<MainMobileShell>
             activeIcon: Icons.person_rounded,
             label: 'Akun',
             active: currentPage == 'profil' ||
+                currentPage == 'admin' ||
                 currentPage == 'riwayat' ||
                 currentPage == 'detail_riwayat' ||
                 currentPage == 'carakerja' ||
                 currentPage == 'login' ||
                 currentPage == 'daftar',
             onTap: () {
-              setState(() {
-                currentPage = 'profil';
-              });
-              _saveSessionState();
+              if (currentPage != 'profil') {
+                setState(() {
+                  currentPage = 'profil';
+                });
+                _saveSessionState();
+              }
+              if (_hasValidActiveSession) {
+                unawaited(_refreshAdminRoleFromSupabase());
+              }
             },
           ),
         ],

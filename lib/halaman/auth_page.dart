@@ -115,13 +115,19 @@ class _AuthPageState extends State<AuthPage> {
         userObj?['name'] as String? ?? email.split('@').first;
     final userEmail =
         (userObj?['email'] as String? ?? email).trim().toLowerCase();
+    final userRole =
+        (userObj?['role']?.toString() ?? 'user').trim().toLowerCase();
     final isPremium = userObj?['isPremium'] == true;
+    debugPrint(
+      '[AdminAuth] AuthPage login success: uid=${userId ?? 'null'} | role=$userRole',
+    );
 
     if (widget.onAuthUserLoaded != null) {
       widget.onAuthUserLoaded!({
         'id': userId,
         'name': displayName,
         'email': userEmail,
+        'role': userRole,
         'isPremium': isPremium,
       });
     } else {

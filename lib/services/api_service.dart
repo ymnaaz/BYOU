@@ -257,16 +257,28 @@ class ApiService {
         final profileName = (profile['full_name'] as String? ?? '').trim();
         final profileEmail =
             (profile['email'] as String? ?? fallbackEmail).trim().toLowerCase();
+        final resolvedRole =
+            (profile['role']?.toString() ?? 'user').trim().toLowerCase();
+        debugPrint(
+          '[AdminAuth] getCurrentSupabaseUserProfile: uid=${user.id} | role=$resolvedRole | isPremium=${profile['is_premium'] == true}',
+        );
         return {
           'id': user.id,
           'name': profileName.isNotEmpty ? profileName : fallbackName,
           'email': profileEmail,
-          'role': profile['role'] as String? ?? 'user',
+          'role': resolvedRole,
           'isPremium': profile['is_premium'] == true,
           'avatarPath': profile['avatar_path'] as String?,
         };
       }
-    } catch (_) {}
+      debugPrint(
+        '[AdminAuth] getCurrentSupabaseUserProfile: uid=${user.id} | profile=NULL (fallback role=user)',
+      );
+    } catch (e) {
+      debugPrint(
+        '[AdminAuth] getCurrentSupabaseUserProfile ERROR: uid=${user.id} | error=$e',
+      );
+    }
 
     return {
       'id': user.id,
@@ -2181,8 +2193,16 @@ class ApiService {
           .select('role')
           .eq('id', currentUser.id)
           .maybeSingle();
-      return row != null && row['role'] == 'admin';
-    } catch (_) {
+      final roleVal = (row?['role']?.toString() ?? '').trim().toLowerCase();
+      final isAdm = row != null && roleVal == 'admin';
+      debugPrint(
+        '[AdminAuth] isCurrentUserAdmin: uid=${currentUser.id} | role=${roleVal.isEmpty ? 'NULL' : roleVal} | isAdmin=$isAdm',
+      );
+      return isAdm;
+    } catch (e) {
+      debugPrint(
+        '[AdminAuth] isCurrentUserAdmin ERROR: uid=${currentUser.id} | error=$e',
+      );
       return false;
     }
   }
@@ -2270,7 +2290,19 @@ class ApiService {
       };
     }
     try {
-      await sbClient.from('products').delete().eq('id', productId);
+      final deleted = await sbClient
+          .from('products')
+          .delete()
+          .eq('id', productId)
+          .select('id')
+          .maybeSingle();
+      if (deleted == null) {
+        return {
+          'success': false,
+          'message':
+              'Akses ditolak atau produk tidak ditemukan: hanya akun admin yang dapat menghapus produk.',
+        };
+      }
       return {'success': true};
     } on PostgrestException catch (e) {
       return {
@@ -2283,6 +2315,134 @@ class ApiService {
       return {
         'success': false,
         'message': 'Gagal menghapus produk di server.',
+      };
+    }
+  }
+
+  /// 8e. Operasi Admin — Tambah Shade Produk (Divalidasi server-side oleh RLS `public.is_admin()`).
+  static Future<Map<String, dynamic>> adminCreateShade(
+    Map<String, dynamic> payload,
+  ) async {
+    final sbClient = SupabaseConfig.clientOrNull;
+    if (sbClient == null || sbClient.auth.currentSession == null) {
+      return {
+        'success': false,
+        'message': 'Operasi admin memerlukan sesi Supabase yang aktif.',
+      };
+    }
+    try {
+      final inserted = await sbClient
+          .from('shades')
+          .insert(payload)
+          .select()
+          .maybeSingle();
+      if (inserted == null) {
+        return {
+          'success': false,
+          'message': 'Akses ditolak: hanya akun admin yang dapat menambah shade.',
+        };
+      }
+      return {
+        'success': true,
+        'shade': Map<String, dynamic>.from(inserted),
+      };
+    } on PostgrestException catch (e) {
+      return {
+        'success': false,
+        'message': e.code == '42501'
+            ? 'Akses ditolak: hanya akun admin yang dapat menambah shade.'
+            : e.message,
+      };
+    } catch (_) {
+      return {
+        'success': false,
+        'message': 'Gagal menambah shade ke server.',
+      };
+    }
+  }
+
+  /// 8f. Operasi Admin — Perbarui Shade Produk (Divalidasi server-side oleh RLS `public.is_admin()`).
+  static Future<Map<String, dynamic>> adminUpdateShade(
+    String shadeId,
+    Map<String, dynamic> updates,
+  ) async {
+    final sbClient = SupabaseConfig.clientOrNull;
+    if (sbClient == null || sbClient.auth.currentSession == null) {
+      return {
+        'success': false,
+        'message': 'Operasi admin memerlukan sesi Supabase yang aktif.',
+      };
+    }
+    try {
+      final updated = await sbClient
+          .from('shades')
+          .update(updates)
+          .eq('id', shadeId)
+          .select()
+          .maybeSingle();
+      if (updated == null) {
+        return {
+          'success': false,
+          'message':
+              'Akses ditolak atau shade tidak ditemukan: hanya akun admin yang dapat mengubah shade.',
+        };
+      }
+      return {
+        'success': true,
+        'shade': Map<String, dynamic>.from(updated),
+      };
+    } on PostgrestException catch (e) {
+      return {
+        'success': false,
+        'message': e.code == '42501'
+            ? 'Akses ditolak: hanya akun admin yang dapat mengubah shade.'
+            : e.message,
+      };
+    } catch (_) {
+      return {
+        'success': false,
+        'message': 'Gagal memperbarui shade di server.',
+      };
+    }
+  }
+
+  /// 8g. Operasi Admin — Hapus Shade Produk (Divalidasi server-side oleh RLS `public.is_admin()`).
+  static Future<Map<String, dynamic>> adminDeleteShade(
+    String shadeId,
+  ) async {
+    final sbClient = SupabaseConfig.clientOrNull;
+    if (sbClient == null || sbClient.auth.currentSession == null) {
+      return {
+        'success': false,
+        'message': 'Operasi admin memerlukan sesi Supabase yang aktif.',
+      };
+    }
+    try {
+      final deleted = await sbClient
+          .from('shades')
+          .delete()
+          .eq('id', shadeId)
+          .select('id')
+          .maybeSingle();
+      if (deleted == null) {
+        return {
+          'success': false,
+          'message':
+              'Akses ditolak atau shade tidak ditemukan: hanya akun admin yang dapat menghapus shade.',
+        };
+      }
+      return {'success': true};
+    } on PostgrestException catch (e) {
+      return {
+        'success': false,
+        'message': e.code == '42501'
+            ? 'Akses ditolak: hanya akun admin yang dapat menghapus shade.'
+            : e.message,
+      };
+    } catch (_) {
+      return {
+        'success': false,
+        'message': 'Gagal menghapus shade di server.',
       };
     }
   }

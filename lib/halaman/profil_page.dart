@@ -11,12 +11,14 @@ class ProfilPage extends StatefulWidget {
   final String? userEmail;
   final String? profilePhotoPath;
   final bool isPremium;
+  final bool isAdmin;
   final VoidCallback onLogin;
   final VoidCallback onLogout;
   final VoidCallback onOpenRiwayat;
   final VoidCallback onOpenCaraKerja;
   final VoidCallback onUnlockPremium;
   final VoidCallback? onOpenPremiumPage;
+  final VoidCallback? onOpenAdminPanel;
   final Future<void> Function()? onDeleteAccount;
   final void Function(String newName, String newEmail, String? photoPath)?
       onProfileUpdated;
@@ -27,12 +29,14 @@ class ProfilPage extends StatefulWidget {
     required this.userEmail,
     this.profilePhotoPath,
     required this.isPremium,
+    this.isAdmin = false,
     required this.onLogin,
     required this.onLogout,
     required this.onOpenRiwayat,
     required this.onOpenCaraKerja,
     required this.onUnlockPremium,
     this.onOpenPremiumPage,
+    this.onOpenAdminPanel,
     this.onDeleteAccount,
     this.onProfileUpdated,
   });
@@ -1324,6 +1328,25 @@ class _ProfilPageState extends State<ProfilPage> {
         ),
 
         const SizedBox(height: 20),
+
+        if (isLoggedIn && widget.isAdmin && widget.onOpenAdminPanel != null) ...[
+          const Text(
+            'Akses Administrator',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: CocokinColors.textDark,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _buildMenuTile(
+            icon: Icons.admin_panel_settings_outlined,
+            title: 'Admin Panel BYOU',
+            subtitle: 'Kelola katalog produk, shade, personal color & monitoring',
+            onTap: widget.onOpenAdminPanel!,
+          ),
+          const SizedBox(height: 16),
+        ],
 
         const Text(
           'Menu Akun',

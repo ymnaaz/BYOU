@@ -49,11 +49,15 @@ class ProductMatchingHelper {
     Map<String, dynamic> shade,
     AnalysisResultModel analysis,
   ) {
-    final targetPc = analysis.personalColor.trim().toLowerCase();
-    final bool undertoneDeferred = analysis.isUndertoneDeferred;
-    final targetUt =
-        undertoneDeferred ? '' : analysis.undertone.trim().toLowerCase();
-    final targetSt = analysis.skinTone.trim().toLowerCase();
+    final targetPc = analysis.hasValidPersonalColor
+        ? analysis.personalColor.trim().toLowerCase()
+        : '';
+    final targetUt = analysis.hasValidUndertone
+        ? analysis.undertone.trim().toLowerCase()
+        : '';
+    final targetSt = analysis.hasValidSkinTone
+        ? analysis.skinTone.trim().toLowerCase()
+        : '';
 
     final shadePc =
         (shade['personalColor'] ?? shade['personal_color'] ?? '')

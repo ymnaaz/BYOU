@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-12-09T08:30:00.000Z" agent="BYOU-Docs-Generator" version="24.0.0" type="device">
+  <diagram id="UseCase_BYOU" name="UseCase_BYOU">
+    <mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1150" pageHeight="820" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="sys" value="BYOU — Be You: Personal Color &amp; Makeup" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fontStyle=1;fontSize=14;fillColor=#ffffff;strokeColor=#333333;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="230" y="30" width="680" height="740" as="geometry"/></mxCell>
+        <mxCell id="a_user" value="User&#xa;(Free)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="50" y="200" width="60" height="100" as="geometry"/></mxCell>
+        <mxCell id="a_prem" value="User&#xa;Premium" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="50" y="480" width="60" height="100" as="geometry"/></mxCell>
+        <mxCell id="a_admin" value="Admin" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="1020" y="320" width="60" height="100" as="geometry"/></mxCell>
+        <mxCell id="e_gen" value="" style="endArrow=block;endFill=0;html=1;" edge="1" parent="1" source="a_prem" target="a_user"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="uc1" value="UC-01: Registrasi Akun" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;" vertex="1" parent="1"><mxGeometry x="300" y="70" width="250" height="45" as="geometry"/></mxCell>
+        <mxCell id="uc2" value="UC-02: Login &amp; Lupa Password" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;" vertex="1" parent="1"><mxGeometry x="300" y="125" width="250" height="45" as="geometry"/></mxCell>
+        <mxCell id="uc3" value="UC-03: Kelola Profil, Password &amp; Hapus Akun" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;" vertex="1" parent="1"><mxGeometry x="300" y="180" width="250" height="45" as="geometry"/></mxCell>
+        <mxCell id="uc4" value="UC-04: Ambil/Unggah Foto &amp; Analisis AI" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;" vertex="1" parent="1"><mxGeometry x="300" y="235" width="250" height="45" as="geometry"/></mxCell>
+        <mxCell id="uc5" value="UC-05: Lihat Hasil Analisis Wajah" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;" vertex="1" parent="1"><mxGeometry x="300" y="290" width="250" height="45" as="geometry"/></mxCell>
+        <mxCell id="uc6" value="UC-06: Lihat &amp; Kelola Riwayat Analisis" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;" vertex="1" parent="1"><mxGeometry x="300" y="345" width="250" height="45" as="geometry"/></mxCell>
+        <mxCell id="uc7" value="UC-07: Lihat Rekomendasi, Filter &amp; Pilih Shade" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;" vertex="1" parent="1"><mxGeometry x="300" y="400" width="250" height="45" as="geometry"/></mxCell>
+        <mxCell id="uc8" value="UC-08: Lihat Detail Produk &amp; Buka Link Marketplace" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;" vertex="1" parent="1"><mxGeometry x="300" y="455" width="250" height="45" as="geometry"/></mxCell>
+        <mxCell id="uc9" value="UC-09: Akses Fitur Premium (Personal Color &amp; Katalog Penuh)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;" vertex="1" parent="1"><mxGeometry x="300" y="520" width="250" height="45" as="geometry"/></mxCell>
+        <mxCell id="uc10" value="UC-10: Pembelian Langganan Premium (Midtrans)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;" vertex="1" parent="1"><mxGeometry x="300" y="585" width="250" height="45" as="geometry"/></mxCell>
+        <mxCell id="uc11" value="UC-11: Kelola Katalog Produk &amp; Shade" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="1"><mxGeometry x="600" y="260" width="250" height="45" as="geometry"/></mxCell>
+        <mxCell id="uc12" value="UC-12: Monitoring Pengguna, Premium, Transaksi &amp; Aktivitas" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="1"><mxGeometry x="600" y="370" width="250" height="45" as="geometry"/></mxCell>
+        <mxCell id="eu0" value="" style="endArrow=none;html=1;" edge="1" parent="1" source="a_user" target="uc1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eu1" value="" style="endArrow=none;html=1;" edge="1" parent="1" source="a_user" target="uc2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eu2" value="" style="endArrow=none;html=1;" edge="1" parent="1" source="a_user" target="uc3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eu3" value="" style="endArrow=none;html=1;" edge="1" parent="1" source="a_user" target="uc4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eu4" value="" style="endArrow=none;html=1;" edge="1" parent="1" source="a_user" target="uc5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eu5" value="" style="endArrow=none;html=1;" edge="1" parent="1" source="a_user" target="uc6"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eu6" value="" style="endArrow=none;html=1;" edge="1" parent="1" source="a_user" target="uc7"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eu7" value="" style="endArrow=none;html=1;" edge="1" parent="1" source="a_user" target="uc8"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eu8" value="" style="endArrow=none;html=1;" edge="1" parent="1" source="a_user" target="uc10"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ep1" value="" style="endArrow=none;html=1;" edge="1" parent="1" source="a_prem" target="uc9"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ea0" value="" style="endArrow=none;html=1;" edge="1" parent="1" source="a_admin" target="uc2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ea1" value="" style="endArrow=none;html=1;" edge="1" parent="1" source="a_admin" target="uc11"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ea2" value="" style="endArrow=none;html=1;" edge="1" parent="1" source="a_admin" target="uc12"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

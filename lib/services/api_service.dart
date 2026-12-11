@@ -922,10 +922,7 @@ class ApiService {
           decoded['status'] == 'completed') {
         final skinObj = decoded['skin_tone'];
         final pcObj = decoded['personal_color'];
-        if (skinObj is! Map ||
-            pcObj is! Map ||
-            (skinObj['label']?.toString().trim().isEmpty ?? true) ||
-            (pcObj['label']?.toString().trim().isEmpty ?? true)) {
+        if (skinObj is! Map || pcObj is! Map) {
           throw const AiAnalysisException(
             errorCode: 'invalid_response',
             message:

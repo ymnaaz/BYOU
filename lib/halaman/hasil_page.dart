@@ -342,9 +342,9 @@ class _HasilPageState extends State<HasilPage> {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: res.isUndertoneDeferred
-                            ? const Color(0xFFEDE7E3)
-                            : Color(res.undertoneHex),
+                        color: res.hasValidUndertone
+                            ? Color(res.undertoneHex)
+                            : const Color(0xFFEDE7E3),
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: CocokinColors.borderLight,
@@ -352,9 +352,13 @@ class _HasilPageState extends State<HasilPage> {
                         ),
                       ),
                       alignment: Alignment.center,
-                      child: res.isUndertoneDeferred
-                          ? const Icon(
-                              Icons.schedule_rounded,
+                      child: !res.hasValidUndertone
+                          ? Icon(
+                              res.isUndertoneUncertain
+                                  ? Icons.help_outline_rounded
+                                  : (res.isUndertoneUnavailable
+                                      ? Icons.cloud_off_rounded
+                                      : Icons.schedule_rounded),
                               size: 20,
                               color: CocokinColors.textMuted,
                             )
@@ -362,23 +366,33 @@ class _HasilPageState extends State<HasilPage> {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      res.isUndertoneDeferred
-                          ? AnalysisResultModel.deferredUndertoneLabel
-                          : res.undertone,
+                      res.hasValidUndertone
+                          ? res.undertone
+                          : (res.isUndertoneUncertain
+                              ? AnalysisResultModel.uncertainUndertoneLabel
+                              : (res.isUndertoneUnavailable
+                                  ? AnalysisResultModel.unavailableUndertoneLabel
+                                  : AnalysisResultModel.deferredUndertoneLabel)),
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: res.isUndertoneDeferred ? 14 : 17,
+                        fontSize: res.hasValidUndertone ? 17 : 14,
                         fontWeight: FontWeight.w700,
-                        color: res.isUndertoneDeferred
-                            ? CocokinColors.textBody
-                            : CocokinColors.textDark,
+                        color: res.hasValidUndertone
+                            ? CocokinColors.textDark
+                            : CocokinColors.textBody,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      res.isUndertoneDeferred
-                          ? 'Undertone • Segera Hadir'
-                          : 'Undertone',
+                      res.hasValidUndertone
+                          ? (res.undertoneConfidence != null
+                              ? 'Undertone (${res.undertoneConfidence})'
+                              : 'Undertone')
+                          : (res.isUndertoneUncertain
+                              ? 'Undertone • Perlu Foto Lain'
+                              : (res.isUndertoneUnavailable
+                                  ? 'Undertone • Sementara Gangguan'
+                                  : 'Undertone • Segera Hadir')),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 11,
@@ -391,6 +405,52 @@ class _HasilPageState extends State<HasilPage> {
             ),
           ],
         ),
+        if (res.undertoneExplanation != null &&
+            res.undertoneExplanation!.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: CocokinColors.borderLight),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Catatan Estimasi Undertone',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: CocokinColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  res.undertoneExplanation!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: CocokinColors.textBody,
+                  ),
+                ),
+                if (res.undertoneRecommendation != null &&
+                    res.undertoneRecommendation!.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Saran: ${res.undertoneRecommendation!}',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: CocokinColors.textMuted,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
 
         // Kartu Personal Color: Terkunci untuk Free, Terbuka Penuh untuk Premium
@@ -447,30 +507,46 @@ class _HasilPageState extends State<HasilPage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      res.summary,
+                      (res.personalColorExplanation != null &&
+                              res.personalColorExplanation!.isNotEmpty)
+                          ? res.personalColorExplanation!
+                          : res.summary,
                       style: const TextStyle(
                         fontSize: 12,
                         color: CocokinColors.textBody,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        for (final item in res.palette)
-                          Expanded(
-                            child: Container(
-                              height: 42,
-                              margin: const EdgeInsets.only(right: 8),
-                              decoration: BoxDecoration(
-                                color: Color(
-                                  (item['hex'] as num).toInt(),
+                    if (res.personalColorRecommendation != null &&
+                        res.personalColorRecommendation!.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Saran: ${res.personalColorRecommendation!}',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: CocokinColors.textMuted,
+                        ),
+                      ),
+                    ],
+                    if (res.hasValidPersonalColor) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          for (final item in res.palette)
+                            Expanded(
+                              child: Container(
+                                height: 42,
+                                margin: const EdgeInsets.only(right: 8),
+                                decoration: BoxDecoration(
+                                  color: Color(
+                                    (item['hex'] as num).toInt(),
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
-                                borderRadius: BorderRadius.circular(8),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                   ],
                 )
               : Column(

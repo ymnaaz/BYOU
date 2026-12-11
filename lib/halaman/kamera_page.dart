@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,8 +87,21 @@ class KameraCapturePayload {
 
 class KameraPage extends StatefulWidget {
   final ValueChanged<KameraCapturePayload> onCapture;
+  final Uint8List? initialPreviewBytes;
+  final String? initialPreviewPath;
 
-  const KameraPage({super.key, required this.onCapture});
+  const KameraPage({
+    super.key,
+    required this.onCapture,
+    this.initialPreviewBytes,
+    this.initialPreviewPath,
+  });
+
+  /// Menghitung area crop pada viewport preview kamera/galeri.
+  /// Seluruh bingkai preview persegi panjang merupakan area crop aktual (1:1 WYSIWYG).
+  static Rect computeCropRect(Size viewportSize) {
+    return Rect.fromLTWH(0, 0, viewportSize.width, viewportSize.height);
+  }
 
   @override
   State<KameraPage> createState() => _KameraPageState();
@@ -103,6 +117,7 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
   bool _isCameraInitialized = false;
   bool _isInitializingCamera = true;
   bool _isTakingPicture = false;
+  bool _flashEnabled = false;
   CameraPermissionStatus _permissionStatus = CameraPermissionStatus.unknown;
   int _permissionDeniedCount = 0;
   bool _openedSettings = false;
@@ -110,8 +125,11 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
   bool _isPreviewStep = false;
   bool _isSubmittingAnalysis = false;
   Uint8List? _selectedBytes;
+  Size? _selectedImageSize;
+  bool _needsInitialCenterTransform = false;
   String _selectedPath = '';
   String _selectedLabel = 'Foto Wajah';
+  Size _viewportSize = const Size(320, 360);
 
   final TransformationController _transformController =
       TransformationController();
@@ -125,7 +143,18 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _initLiveCamera();
+    if (widget.initialPreviewBytes != null &&
+        widget.initialPreviewBytes!.isNotEmpty) {
+      _selectedBytes = widget.initialPreviewBytes;
+      _selectedPath = widget.initialPreviewPath ?? 'preview_foto.png';
+      _selectedLabel = 'Foto Galeri';
+      _isPreviewStep = true;
+      _isInitializingCamera = false;
+      _needsInitialCenterTransform = true;
+      unawaited(_loadSelectedImageSizeAndCenter(widget.initialPreviewBytes!));
+    } else {
+      _initLiveCamera();
+    }
   }
 
   @override
@@ -134,6 +163,137 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
     _cameraController?.dispose();
     _transformController.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleFlash() async {
+    final controller = _cameraController;
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        _isCurrentCameraFront) {
+      return;
+    }
+    final next = !_flashEnabled;
+    try {
+      await controller.setFlashMode(next ? FlashMode.torch : FlashMode.off);
+      if (mounted) {
+        setState(() => _flashEnabled = next);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: CocokinColors.textDark,
+            content: Text(
+              'Flash tidak didukung pada kamera ini.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  Size _computePreviewChildSize(Size viewportSize) {
+    final imgSize = _selectedImageSize;
+    if (imgSize == null || imgSize.width <= 0 || imgSize.height <= 0) {
+      return viewportSize;
+    }
+    final coverScale = CameraImageHelper.computeCoverFitScale(
+      srcWidth: imgSize.width,
+      srcHeight: imgSize.height,
+      viewportSize: viewportSize,
+    );
+    return Size(imgSize.width * coverScale, imgSize.height * coverScale);
+  }
+
+  void _resetPreviewTransform([Size? viewportOverride]) {
+    final vp = viewportOverride ?? _viewportSize;
+    final childSize = _computePreviewChildSize(vp);
+    final storage = CameraImageHelper.computeCenteredTransformStorage(
+      childSize: childSize,
+      viewportSize: vp,
+    );
+    _transformController.value = Matrix4.fromFloat64List(storage);
+    _needsInitialCenterTransform = false;
+  }
+
+  Future<void> _loadSelectedImageSizeAndCenter(Uint8List bytes) async {
+    final decodedSize = await CameraImageHelper.decodeImageDimensions(bytes);
+    if (!mounted || _selectedBytes != bytes) return;
+    setState(() {
+      _selectedImageSize = decodedSize;
+      _needsInitialCenterTransform = true;
+    });
+    _resetPreviewTransform();
+  }
+
+  void _adjustPreviewZoom(double factor) {
+    final current = _transformController.value.clone();
+    final currentScale = current.storage[0];
+    final nextScale = (currentScale * factor).clamp(1.0, 6.0);
+    final appliedFactor = nextScale / (currentScale == 0 ? 1.0 : currentScale);
+    final cropCenter = KameraPage.computeCropRect(_viewportSize).center;
+    final cx = cropCenter.dx;
+    final cy = cropCenter.dy;
+    final Matrix4 zoomMat = Matrix4.identity()
+      ..translateByDouble(cx, cy, 0.0, 1.0)
+      ..scaleByDouble(appliedFactor, appliedFactor, 1.0, 1.0)
+      ..translateByDouble(-cx, -cy, 0.0, 1.0);
+    _transformController.value = zoomMat * current;
+  }
+
+  Future<void> _confirmCropAndAnalyze() async {
+    if (_isSubmittingAnalysis || _selectedBytes == null) return;
+    setState(() => _isSubmittingAnalysis = true);
+
+    try {
+      final cropRect = KameraPage.computeCropRect(_viewportSize);
+      final cropped = await CameraImageHelper.cropImageFromViewport(
+        imageBytes: _selectedBytes!,
+        viewportSize: _viewportSize,
+        cropRectInViewport: cropRect,
+        matrixStorage: _transformController.value.storage,
+        useUnclippedCover: _selectedImageSize != null,
+      );
+
+      final croppedPath = await CameraImageHelper.saveCroppedPhotoFile(
+        _selectedPath,
+        cropped.bytes,
+      );
+
+      if (!mounted) return;
+      // Samakan preview dengan file hasil crop yang dikirim ke backend
+      setState(() {
+        _selectedBytes = cropped.bytes;
+        _selectedImageSize = Size(
+          cropped.width.toDouble(),
+          cropped.height.toDouble(),
+        );
+        _selectedPath = croppedPath;
+      });
+      _resetPreviewTransform();
+
+      widget.onCapture(
+        KameraCapturePayload(
+          analysisId: AnalysisHistoryStore.generateAnalysisId(),
+          imagePath: croppedPath,
+          imageBytes: cropped.bytes,
+          label: _selectedLabel,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmittingAnalysis = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF9E3A3A),
+          content: Text(
+            'Gagal memproses crop foto: $e',
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -285,6 +445,7 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
       }
 
       await _cameraController?.dispose();
+      _flashEnabled = false;
 
       final controller = CameraController(
         _cameras[_selectedCameraIdx],
@@ -296,6 +457,9 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
       await controller.initialize();
       try {
         await controller.lockCaptureOrientation(DeviceOrientation.portraitUp);
+      } catch (_) {}
+      try {
+        await controller.setFlashMode(FlashMode.off);
       } catch (_) {}
 
       if (mounted) {
@@ -358,7 +522,6 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
   Future<void> _captureFromLiveCamera() async {
     if (_isTakingPicture) return;
 
-    // Jika live camera aktif di HP, langsung ambil gambar dari preview oval
     if (_isCameraInitialized &&
         _cameraController != null &&
         _cameraController!.value.isInitialized) {
@@ -373,21 +536,26 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
             await CameraImageHelper.normalizeCapturedPhotoBytes(
           rawBytes,
           flipHorizontal: isFront,
+          maxDimension: 1440,
         );
         final savedPath = await CameraImageHelper.saveNormalizedPhotoFile(
           file.path,
           normalizedBytes,
         );
 
-        _transformController.value = Matrix4.identity();
+        final decodedSize =
+            await CameraImageHelper.decodeImageDimensions(normalizedBytes);
         if (mounted) {
           setState(() {
             _selectedPath = savedPath;
             _selectedBytes = normalizedBytes;
+            _selectedImageSize = decodedSize;
+            _needsInitialCenterTransform = true;
             _selectedLabel = isFront ? 'Foto Kamera Depan' : 'Foto Kamera Belakang';
             _isPreviewStep = true;
             _isTakingPicture = false;
           });
+          _resetPreviewTransform();
         }
         return;
       } catch (_) {
@@ -415,21 +583,32 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1080,
-        maxHeight: 1080,
-        imageQuality: 88,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 92,
       );
 
       if (picked != null) {
-        final bytes = await picked.readAsBytes();
-        _transformController.value = Matrix4.identity();
+        final rawBytes = await picked.readAsBytes();
+        // Pertahankan orientasi EXIF yang benar sebelum zoom & crop
+        final normalizedBytes =
+            await CameraImageHelper.normalizeCapturedPhotoBytes(
+          rawBytes,
+          flipHorizontal: false,
+          maxDimension: 1440,
+        );
+        final decodedSize =
+            await CameraImageHelper.decodeImageDimensions(normalizedBytes);
         if (mounted) {
           setState(() {
             _selectedPath = picked.path;
-            _selectedBytes = bytes;
+            _selectedBytes = normalizedBytes;
+            _selectedImageSize = decodedSize;
+            _needsInitialCenterTransform = true;
             _selectedLabel = 'Foto Galeri';
             _isPreviewStep = true;
           });
+          _resetPreviewTransform();
         }
       }
     } catch (e) {
@@ -453,6 +632,8 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
       _isPreviewStep = false;
       _isSubmittingAnalysis = false;
       _selectedBytes = null;
+      _selectedImageSize = null;
+      _needsInitialCenterTransform = false;
       _selectedPath = '';
     });
   }
@@ -550,233 +731,237 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
         const SizedBox(height: 6),
         Text(
           _isPreviewStep
-              ? 'Geser atau cubit foto dengan dua jari agar wajah pas di dalam bingkai oval sebelum memulai analisis.'
-              : 'Posisikan wajah di tengah bingkai oval dengan pencahayaan yang merata.',
+              ? 'Geser atau perbesar foto untuk memilih area wajah yang ingin dianalisis.'
+              : 'Ambil foto wajahmu dengan pencahayaan yang cukup dan merata.',
           style: const TextStyle(
             fontSize: 12.5,
             height: 1.45,
             color: CocokinColors.textBody,
           ),
         ),
+        const SizedBox(height: 4),
+        const Text(
+          'Foto diproses sementara oleh layanan AI (termasuk layanan AI eksternal untuk analisis undertone) dan tidak disimpan permanen tanpa izinmu.',
+          style: TextStyle(
+            fontSize: 10.5,
+            height: 1.35,
+            color: CocokinColors.textMuted,
+          ),
+        ),
         const SizedBox(height: 16),
 
-        // Area Bingkai Kamera dengan Panduan Kepala Oval
-        Container(
-          width: double.infinity,
-          height: 360,
-          decoration: BoxDecoration(
-            color: const Color(0xFFDFD3C8),
-            borderRadius: BorderRadius.circular(24),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // 1. Tampilan Live Kamera atau Foto yang Bisa Digeser (InteractiveViewer)
-              if (_isPreviewStep && _selectedBytes != null)
-                Positioned.fill(
-                  child: InteractiveViewer(
-                    transformationController: _transformController,
-                    panEnabled: true,
-                    scaleEnabled: true,
-                    minScale: 0.8,
-                    maxScale: 4.0,
-                    boundaryMargin: const EdgeInsets.all(120),
-                    child: Image.memory(
-                      _selectedBytes!,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                )
-              else if (_isCameraInitialized &&
-                  _cameraController != null &&
-                  _cameraController!.value.isInitialized)
-                Positioned.fill(
-                  child: FittedBox(
-                    fit: BoxFit.cover,
-                    child: SizedBox(
-                      width: _cameraController!.value.previewSize?.height ?? 720,
-                      height: _cameraController!.value.previewSize?.width ?? 1280,
-                      child: CameraPreview(_cameraController!),
-                    ),
-                  ),
-                )
-              else if (_isInitializingCamera)
-                const Center(
-                  child: CircularProgressIndicator(
-                    color: CocokinColors.primaryMauve,
-                    strokeWidth: 2.5,
-                  ),
-                )
-              else if (_permissionStatus == CameraPermissionStatus.denied ||
-                  _permissionStatus == CameraPermissionStatus.permanentlyDenied)
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.no_photography_outlined,
-                          size: 38,
-                          color: CocokinColors.primaryMauve,
+        // Area Bingkai Kamera dengan Panduan Kepala Oval & Area Crop Jelas
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final double vpW = constraints.maxWidth.isFinite &&
+                    constraints.maxWidth > 0
+                ? constraints.maxWidth
+                : 320.0;
+            const double vpH = 360.0;
+            final nextVp = Size(vpW, vpH);
+            final vpChanged = _viewportSize != nextVp;
+            _viewportSize = nextVp;
+            if (_isPreviewStep &&
+                _selectedImageSize != null &&
+                (_needsInitialCenterTransform || vpChanged)) {
+              _needsInitialCenterTransform = false;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && _isPreviewStep && _selectedImageSize != null) {
+                  _resetPreviewTransform(nextVp);
+                }
+              });
+            }
+            final previewChildSize = _computePreviewChildSize(nextVp);
+
+            return Container(
+              width: vpW,
+              height: vpH,
+              decoration: BoxDecoration(
+                color: const Color(0xFFDFD3C8),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // 1. Tampilan Live Kamera atau Foto Preview Full-Bleed (InteractiveViewer unclipped cover)
+                  if (_isPreviewStep && _selectedBytes != null)
+                    Positioned.fill(
+                      child: InteractiveViewer(
+                        transformationController: _transformController,
+                        constrained: false,
+                        panEnabled: true,
+                        scaleEnabled: true,
+                        minScale: 1.0,
+                        maxScale: 6.0,
+                        boundaryMargin: EdgeInsets.zero,
+                        child: SizedBox(
+                          width: previewChildSize.width,
+                          height: previewChildSize.height,
+                          child: Image.memory(
+                            _selectedBytes!,
+                            width: previewChildSize.width,
+                            height: previewChildSize.height,
+                            fit: BoxFit.fill,
+                            gaplessPlayback: true,
+                          ),
                         ),
-                        const SizedBox(height: 10),
-                        Text(
-                          _permissionStatus ==
-                                  CameraPermissionStatus.permanentlyDenied
-                              ? 'Izin kamera ditolak permanen.\nAktifkan izin kamera melalui Pengaturan HP, atau pilih foto dari Galeri.'
-                              : 'Izin kamera diperlukan untuk mengambil foto wajah secara langsung.',
+                      ),
+                    )
+                  else if (_isCameraInitialized &&
+                      _cameraController != null &&
+                      _cameraController!.value.isInitialized)
+                    Positioned.fill(
+                      child: FittedBox(
+                        fit: BoxFit.cover,
+                        child: SizedBox(
+                          width: _cameraController!.value.previewSize?.height ?? 720,
+                          height: _cameraController!.value.previewSize?.width ?? 1280,
+                          child: CameraPreview(_cameraController!),
+                        ),
+                      ),
+                    )
+                  else if (_isInitializingCamera)
+                    const Center(
+                      child: CircularProgressIndicator(
+                        color: CocokinColors.primaryMauve,
+                        strokeWidth: 2.5,
+                      ),
+                    )
+                  else if (_permissionStatus == CameraPermissionStatus.denied ||
+                      _permissionStatus == CameraPermissionStatus.permanentlyDenied)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.no_photography_outlined,
+                              size: 38,
+                              color: CocokinColors.primaryMauve,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              _permissionStatus ==
+                                      CameraPermissionStatus.permanentlyDenied
+                                  ? 'Izin kamera ditolak permanen.\nAktifkan izin kamera melalui Pengaturan HP, atau pilih foto dari Galeri.'
+                                  : 'Izin kamera diperlukan untuk mengambil foto wajah secara langsung.',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                height: 1.4,
+                                color: CocokinColors.textDark,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            ElevatedButton(
+                              onPressed: _permissionStatus ==
+                                      CameraPermissionStatus.permanentlyDenied
+                                  ? _openAppSettings
+                                  : () => _initLiveCamera(
+                                        cameraIndex: _selectedCameraIdx,
+                                      ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: CocokinColors.primaryMauve,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 10,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: Text(
+                                _permissionStatus ==
+                                        CameraPermissionStatus.permanentlyDenied
+                                    ? 'Buka Pengaturan'
+                                    : 'Izinkan Kamera',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 32),
+                        child: Text(
+                          'Kamera belum aktif.\nKetuk tombol Galeri di bawah untuk memilih foto wajah.',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
-                            height: 1.4,
-                            color: CocokinColors.textDark,
-                            fontWeight: FontWeight.w500,
+                            color: CocokinColors.textBody,
                           ),
                         ),
-                        const SizedBox(height: 14),
-                        ElevatedButton(
-                          onPressed: _permissionStatus ==
-                                  CameraPermissionStatus.permanentlyDenied
-                              ? _openAppSettings
-                              : () => _initLiveCamera(
-                                    cameraIndex: _selectedCameraIdx,
-                                  ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: CocokinColors.primaryMauve,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 10,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          child: Text(
-                            _permissionStatus ==
-                                    CameraPermissionStatus.permanentlyDenied
-                                ? 'Buka Pengaturan'
-                                : 'Izinkan Kamera',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 32),
-                    child: Text(
-                      'Kamera belum aktif.\nKetuk tombol Galeri di bawah untuk memilih foto wajah.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: CocokinColors.textBody,
                       ),
                     ),
-                  ),
-                ),
 
-              // 2. Overlay Gelap Tipis di Luar Oval + Garis Panduan Kepala Oval
-              if (_isPreviewStep ||
-                  (_permissionStatus != CameraPermissionStatus.denied &&
-                      _permissionStatus !=
-                          CameraPermissionStatus.permanentlyDenied))
-                IgnorePointer(
-                  child: CustomPaint(
-                    size: const Size(double.infinity, 360),
-                    painter: _OvalGuidePainter(isPreview: _isPreviewStep),
-                  ),
-                ),
-
-              // 3. Tombol Kecil di Kanan Atas (Hanya untuk Reset Posisi / Ulangi Foto saat Preview)
-              if (_isPreviewStep)
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: Row(
-                    children: [
-                      GestureDetector(
-                        onTap: () {
-                          _transformController.value = Matrix4.identity();
-                        },
+                  // 2. Tombol Kecil di Kanan Atas: Zoom/Reset saat Preview, atau Flash opsional saat Live Kamera Belakang
+                  if (_isPreviewStep)
+                    Positioned(
+                      top: 12,
+                      right: 12,
+                      child: Row(
+                        children: [
+                          GestureDetector(
+                            onTap: () => _adjustPreviewZoom(0.85),
+                            child: _buildSmallCamAction(Icons.zoom_out_rounded),
+                          ),
+                          const SizedBox(width: 6),
+                          GestureDetector(
+                            onTap: () => _adjustPreviewZoom(1.20),
+                            child: _buildSmallCamAction(Icons.zoom_in_rounded),
+                          ),
+                          const SizedBox(width: 6),
+                          GestureDetector(
+                            onTap: _resetPreviewTransform,
+                            child: _buildSmallCamAction(
+                              Icons.center_focus_strong_outlined,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          GestureDetector(
+                            onTap: _retakePhoto,
+                            child: _buildSmallCamAction(Icons.refresh_rounded),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (_isCameraInitialized && !_isCurrentCameraFront)
+                    Positioned(
+                      top: 12,
+                      right: 12,
+                      child: GestureDetector(
+                        onTap: _toggleFlash,
                         child: _buildSmallCamAction(
-                          Icons.center_focus_strong_outlined,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      GestureDetector(
-                        onTap: _retakePhoto,
-                        child: _buildSmallCamAction(Icons.refresh_rounded),
-                      ),
-                    ],
-                  ),
-                ),
-
-              // 4. Keterangan Panduan di Bawah Oval
-              if (_isPreviewStep ||
-                  (_permissionStatus != CameraPermissionStatus.denied &&
-                      _permissionStatus !=
-                          CameraPermissionStatus.permanentlyDenied))
-                Positioned(
-                  bottom: 14,
-                  child: IgnorePointer(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color:
-                            const Color(0xFF4A332D).withValues(alpha: 0.75),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                      child: Text(
-                        _isPreviewStep
-                            ? 'Geser atau cubit foto untuk menyesuaikan posisi'
-                            : 'Arahkan wajah ke dalam garis oval',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
+                          _flashEnabled
+                              ? Icons.flash_on_rounded
+                              : Icons.flash_off_rounded,
                         ),
                       ),
                     ),
-                  ),
-                ),
-            ],
-          ),
+                ],
+              ),
+            );
+          },
         ),
         const SizedBox(height: 18),
 
-        // Jika sudah ambil foto -> Tombol Lanjut Analisis atau Ambil Ulang
+        // Jika sudah ambil foto -> Tombol Lanjut Analisis (crop aktual) atau Ambil Ulang
         if (_isPreviewStep) ...[
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: _isSubmittingAnalysis
-                  ? null
-                  : () {
-                      setState(() => _isSubmittingAnalysis = true);
-                      widget.onCapture(
-                        KameraCapturePayload(
-                          analysisId: AnalysisHistoryStore.generateAnalysisId(),
-                          imagePath: _selectedPath.isNotEmpty
-                              ? _selectedPath
-                              : 'kamera_wajah.png',
-                          imageBytes: _selectedBytes,
-                          label: _selectedLabel,
-                        ),
-                      );
-                    },
+              onPressed: _isSubmittingAnalysis ? null : _confirmCropAndAnalyze,
               style: ElevatedButton.styleFrom(
                 backgroundColor: CocokinColors.primaryMauve,
                 foregroundColor: Colors.white,
@@ -786,9 +971,14 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              child: const Text(
-                'Gunakan Foto & Analisis →',
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+              child: Text(
+                _isSubmittingAnalysis
+                    ? 'Memproses Foto...'
+                    : 'Gunakan Foto & Analisis →',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
@@ -1010,64 +1200,5 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
         ),
       ],
     );
-  }
-}
-
-/// Painter untuk menggambar bingkai panduan kepala oval di tengah kamera
-class _OvalGuidePainter extends CustomPainter {
-  final bool isPreview;
-
-  const _OvalGuidePainter({required this.isPreview});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2 - 8);
-    final ovalRect = Rect.fromCenter(
-      center: center,
-      width: 195,
-      height: 250,
-    );
-
-    // Area luar oval agak digelapkan sedikit agar fokus pada wajah di tengah
-    final bgPath = Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
-    final ovalPath = Path()..addOval(ovalRect);
-    final maskPath = Path.combine(PathOperation.difference, bgPath, ovalPath);
-
-    final maskPaint = Paint()
-      ..color = const Color(0xFF2B211E).withValues(alpha: 0.32)
-      ..style = PaintingStyle.fill;
-    canvas.drawPath(maskPath, maskPaint);
-
-    // Garis tepi oval panduan kepala
-    final borderPaint = Paint()
-      ..color = isPreview
-          ? const Color(0xFF5FA869)
-          : Colors.white.withValues(alpha: 0.9)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2;
-    canvas.drawOval(ovalRect, borderPaint);
-
-    // Garis bantu tengah tipis saat membidik wajah
-    if (!isPreview) {
-      final guidePaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.25)
-        ..strokeWidth = 1.0;
-
-      canvas.drawLine(
-        Offset(center.dx, ovalRect.top + 12),
-        Offset(center.dx, ovalRect.bottom - 12),
-        guidePaint,
-      );
-      canvas.drawLine(
-        Offset(ovalRect.left + 12, center.dy),
-        Offset(ovalRect.right - 12, center.dy),
-        guidePaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _OvalGuidePainter oldDelegate) {
-    return oldDelegate.isPreview != isPreview;
   }
 }

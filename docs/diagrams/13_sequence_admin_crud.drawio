@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-12-09T08:30:00.000Z" agent="BYOU-Docs-Generator" version="24.0.0" type="device">
+  <diagram id="Sequence_Admin_CRUD" name="Sequence_Admin_CRUD">
+    <mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="920" pageHeight="640" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="p_0" value="Admin" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=10;" vertex="1" parent="1"><mxGeometry x="40" y="30" width="155" height="45" as="geometry"/></mxCell>
+        <mxCell id="pl_0" value="" style="line;strokeWidth=1;direction=south;html=1;dashed=1;strokeColor=#666666;" vertex="1" parent="1"><mxGeometry x="116" y="75" width="2" height="520" as="geometry"/></mxCell>
+        <mxCell id="p_1" value="AdminPage (Flutter)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=10;" vertex="1" parent="1"><mxGeometry x="250" y="30" width="155" height="45" as="geometry"/></mxCell>
+        <mxCell id="pl_1" value="" style="line;strokeWidth=1;direction=south;html=1;dashed=1;strokeColor=#666666;" vertex="1" parent="1"><mxGeometry x="326" y="75" width="2" height="520" as="geometry"/></mxCell>
+        <mxCell id="p_2" value="Supabase Storage" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=10;" vertex="1" parent="1"><mxGeometry x="460" y="30" width="155" height="45" as="geometry"/></mxCell>
+        <mxCell id="pl_2" value="" style="line;strokeWidth=1;direction=south;html=1;dashed=1;strokeColor=#666666;" vertex="1" parent="1"><mxGeometry x="536" y="75" width="2" height="520" as="geometry"/></mxCell>
+        <mxCell id="p_3" value="Supabase DB (RLS)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=0;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=10;" vertex="1" parent="1"><mxGeometry x="670" y="30" width="155" height="45" as="geometry"/></mxCell>
+        <mxCell id="pl_3" value="" style="line;strokeWidth=1;direction=south;html=1;dashed=1;strokeColor=#666666;" vertex="1" parent="1"><mxGeometry x="746" y="75" width="2" height="520" as="geometry"/></mxCell>
+        <mxCell id="m_0" value="1. Buka Admin Panel" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;fontSize=10;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="117" y="110" as="sourcePoint"/><mxPoint x="327" y="110" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="m_1" value="2. Verifikasi profiles.role == admin" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;fontSize=10;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="327" y="162" as="sourcePoint"/><mxPoint x="747" y="162" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="m_2" value="3. Terverifikasi (is_admin = true)" style="html=1;verticalAlign=bottom;dashed=1;endArrow=open;fontSize=10;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="747" y="214" as="sourcePoint"/><mxPoint x="327" y="214" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="m_3" value="4. Tambah/Edit Produk/Shade + Foto" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;fontSize=10;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="117" y="266" as="sourcePoint"/><mxPoint x="327" y="266" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="m_4" value="5. Upload foto tervalidasi (catalog-images)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;fontSize=10;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="327" y="318" as="sourcePoint"/><mxPoint x="537" y="318" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="m_5" value="6. Public/Storage URL" style="html=1;verticalAlign=bottom;dashed=1;endArrow=open;fontSize=10;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="537" y="370" as="sourcePoint"/><mxPoint x="327" y="370" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="m_6" value="7. INSERT/UPDATE products &amp; shades (RLS)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;fontSize=10;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="327" y="422" as="sourcePoint"/><mxPoint x="747" y="422" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="m_7" value="8. Berhasil + catat admin_activity_logs" style="html=1;verticalAlign=bottom;dashed=1;endArrow=open;fontSize=10;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="747" y="474" as="sourcePoint"/><mxPoint x="327" y="474" as="targetPoint"/></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -90,6 +90,11 @@ class _LoadingPageState extends State<LoadingPage> {
       case 'timeout':
       case 'network_error':
         return 'Server Analisis Tidak Terjangkau';
+      case 'gemini_unavailable':
+      case 'service_unavailable':
+      case 'rate_limited':
+      case 'api_key_missing':
+        return 'Layanan Analisis Sementara Tidak Tersedia';
       default:
         return 'Analisis Tidak Dapat Diselesaikan';
     }
@@ -123,13 +128,16 @@ class _LoadingPageState extends State<LoadingPage> {
             );
     } on AiAnalysisException catch (e) {
       if (!mounted) return;
+      final displayMessage = e.errorCode == 'multi_face'
+          ? '${e.message}\nPerbesar (zoom) atau atur ulang posisi area crop agar hanya satu wajah yang berada di dalam bingkai.'
+          : e.message;
       setState(() {
         _isAnalyzing = false;
         _progress = 0.0;
         _errorCode = e.errorCode;
-        _errorMessage = e.message;
+        _errorMessage = displayMessage;
         _errorWarnings = e.qualityWarnings;
-        _statusText = e.message;
+        _statusText = displayMessage;
       });
       return;
     } catch (e) {

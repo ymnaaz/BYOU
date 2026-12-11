@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-12-09T08:30:00.000Z" agent="BYOU-Docs-Generator" version="24.0.0" type="device">
+  <diagram id="Arsitektur_BYOU" name="Arsitektur_BYOU">
+    <mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1180" pageHeight="660" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="client" value="Client Tier: Aplikasi Mobile Flutter (Android)&#xa;• Material 3 UI (12 Halaman + Admin Panel)&#xa;• Camera &amp; ImagePicker + Native MethodChannel&#xa;• ProductMatchingHelper &amp; Local Session Cache" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=11;" vertex="1" parent="1"><mxGeometry x="40" y="220" width="280" height="200" as="geometry"/></mxCell>
+        <mxCell id="supa" value="Backend-as-a-Service: Supabase Cloud" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1"><mxGeometry x="410" y="40" width="350" height="360" as="geometry"/></mxCell>
+        <mxCell id="s_auth" value="Supabase Auth (PKCE + JWT)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="435" y="80" width="300" height="45" as="geometry"/></mxCell>
+        <mxCell id="s_db" value="PostgreSQL (6 Tabel + 19 RLS + Triggers)" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="435" y="140" width="300" height="55" as="geometry"/></mxCell>
+        <mxCell id="s_st" value="Supabase Storage (Private: analysis-images, profile-photos; Opsional: catalog-images)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="435" y="210" width="300" height="55" as="geometry"/></mxCell>
+        <mxCell id="s_ef" value="Edge Functions (Deno): create-payment, check-payment, payment-webhook, activate-premium, delete-account" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1"><mxGeometry x="435" y="280" width="300" height="95" as="geometry"/></mxCell>
+        <mxCell id="ai" value="AI Inference Service: BYOU-AI (FastAPI + Uvicorn)&#xa;• Stage 2: YuNet ONNX, Orientation, Quality Gate, 4-Zone Skin ROI, 256x256 Crop&#xa;• Stage 3A: Skin Tone (HistGradientBoosting)&#xa;• Stage 3B: Personal Color (MobileNetV3-Small)&#xa;• Undertone: DEFERRED (Post-MVP v1)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;" vertex="1" parent="1"><mxGeometry x="410" y="440" width="350" height="170" as="geometry"/></mxCell>
+        <mxCell id="mid" value="Midtrans Payment Gateway&#xa;(Snap API &amp; Core API — Sandbox)&#xa;QRIS, GoPay, ShopeePay, BCA/BNI/BRI VA" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1"><mxGeometry x="860" y="240" width="260" height="110" as="geometry"/></mxCell>
+        <mxCell id="mkt" value="Marketplace Eksternal&#xa;Shopee &amp; Tokopedia&#xa;(Intent.ACTION_VIEW)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" vertex="1" parent="1"><mxGeometry x="860" y="70" width="260" height="90" as="geometry"/></mxCell>
+        <mxCell id="e1" value="HTTPS / JWT" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=10;" edge="1" parent="1" source="client" target="s_auth"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" value="PostgREST + RLS" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=10;" edge="1" parent="1" source="client" target="s_db"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" value="Upload &amp; Signed URL" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=10;" edge="1" parent="1" source="client" target="s_st"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" value="Invoke Edge Functions" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=10;" edge="1" parent="1" source="client" target="s_ef"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" value="POST /api/v1/analyze&#xa;(multipart/form-data)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=10;" edge="1" parent="1" source="client" target="ai"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e6" value="Snap &amp; Core API&#xa;+ Webhook SHA-512" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=10;" edge="1" parent="1" source="s_ef" target="mid"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e7" value="External Link" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;fontSize=10;" edge="1" parent="1" source="client" target="mkt"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

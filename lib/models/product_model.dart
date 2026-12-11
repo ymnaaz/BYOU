@@ -78,6 +78,8 @@ class AnalysisResultModel {
   static int toDbRgbInt(int hex) => hex & 0xFFFFFF;
 
   static const String deferredUndertoneLabel = 'Belum Tersedia';
+  static const String uncertainUndertoneLabel = 'Belum Pasti';
+  static const String unavailableUndertoneLabel = 'Tidak Tersedia';
   static const int deferredUndertoneHex = 0xFFD9D3CE;
 
   static bool isDeferredUndertoneValue(String? value) {
@@ -86,9 +88,31 @@ class AnalysisResultModel {
         normalized == 'deferred' ||
         normalized == 'belum tersedia' ||
         normalized == 'segera hadir' ||
+        normalized == 'uncertain' ||
+        normalized == 'belum pasti' ||
+        normalized == 'unavailable' ||
+        normalized == 'tidak tersedia' ||
+        normalized == 'failed' ||
         normalized == 'pending' ||
         normalized == 'null' ||
         normalized == 'n/a';
+  }
+
+  static int swatchHexForUndertone(String label) {
+    final lower = label.trim().toLowerCase();
+    if (lower == 'warm') return 0xFFDEC4A1;
+    if (lower == 'cool') return 0xFFE8C7C8;
+    if (lower == 'neutral') return 0xFFE2D4C5;
+    return deferredUndertoneHex;
+  }
+
+  static String formatUndertoneDisplayLabel(String rawLabel) {
+    final lower = rawLabel.trim().toLowerCase();
+    if (lower == 'warm') return 'Warm';
+    if (lower == 'cool') return 'Cool';
+    if (lower == 'neutral') return 'Neutral';
+    if (lower == 'uncertain') return uncertainUndertoneLabel;
+    return rawLabel.trim();
   }
 
   static int parseHexColorString(String? hexStr, {int fallback = 0xFF8C6258}) {
@@ -152,6 +176,12 @@ class AnalysisResultModel {
     if (lower.contains('autumn')) {
       return 'Palet warna Autumn bernuansa hangat dan earthy yang selaras dengan skin tone $skinTone.';
     }
+    if (lower == 'belum pasti' || lower == 'uncertain') {
+      return 'Bukti visual dari foto belum cukup kuat untuk menentukan Personal Color secara pasti. Kamu tetap dapat melihat hasil Skin Tone $skinTone.';
+    }
+    if (lower == 'tidak tersedia' || lower == 'unavailable') {
+      return 'Analisis Personal Color sementara tidak tersedia. Hasil Skin Tone $skinTone tetap dapat digunakan.';
+    }
     return 'Palet warna referensi yang selaras dengan karakteristik skin tone $skinTone.';
   }
 
@@ -161,10 +191,20 @@ class AnalysisResultModel {
   final String? localPhotoPath;
   final String? createdAt;
   final String skinTone;
+  final String skinToneStatus; // 'completed' | 'uncertain' | 'unavailable'
   final int skinToneHex;
   final String undertone;
   final int undertoneHex;
+  final String undertoneStatus; // 'completed' | 'uncertain' | 'unavailable' | 'deferred'
+  final String? undertoneConfidence; // 'low' | 'medium' | 'high' (internal qualitative level)
+  final String? undertoneExplanation;
+  final String? undertoneRecommendation;
+  final List<String> undertoneQualityConcerns;
   final String personalColor;
+  final String personalColorStatus; // 'completed' | 'uncertain' | 'unavailable'
+  final String? personalColorConfidenceLevel; // 'low' | 'medium' | 'high'
+  final String? personalColorExplanation;
+  final String? personalColorRecommendation;
   final String summary;
   final String confidence;
   final double? skinToneConfidence;
@@ -179,7 +219,41 @@ class AnalysisResultModel {
   final String? historySaveError;
   final List<AnalysisRecommendationRef> recommendations;
 
-  bool get isUndertoneDeferred => isDeferredUndertoneValue(undertone);
+  bool get isPersonalColorUncertain =>
+      personalColorStatus == 'uncertain' ||
+      personalColor.trim().toLowerCase() == 'uncertain' ||
+      personalColor.trim().toLowerCase() == 'belum pasti';
+  bool get isPersonalColorUnavailable =>
+      personalColorStatus == 'unavailable' ||
+      personalColorStatus == 'failed' ||
+      personalColor.trim().isEmpty ||
+      personalColor.trim().toLowerCase() == 'tidak tersedia';
+  bool get hasValidPersonalColor =>
+      !isPersonalColorUncertain && !isPersonalColorUnavailable;
+
+  bool get isSkinToneUncertain =>
+      skinToneStatus == 'uncertain' ||
+      skinTone.trim().toLowerCase() == 'uncertain' ||
+      skinTone.trim().toLowerCase() == 'belum pasti';
+  bool get isSkinToneUnavailable =>
+      skinToneStatus == 'unavailable' ||
+      skinToneStatus == 'failed' ||
+      skinTone.trim().isEmpty ||
+      skinTone.trim().toLowerCase() == 'tidak tersedia';
+  bool get hasValidSkinTone => !isSkinToneUncertain && !isSkinToneUnavailable;
+
+  bool get isUndertoneDeferred =>
+      undertoneStatus == 'deferred' || isDeferredUndertoneValue(undertone);
+  bool get isUndertoneUncertain =>
+      undertoneStatus == 'uncertain' ||
+      undertone.trim().toLowerCase() == 'uncertain' ||
+      undertone.trim().toLowerCase() == 'belum pasti';
+  bool get isUndertoneUnavailable =>
+      undertoneStatus == 'unavailable' ||
+      undertoneStatus == 'failed' ||
+      undertone.trim().toLowerCase() == 'tidak tersedia';
+  bool get hasValidUndertone =>
+      !isUndertoneDeferred && !isUndertoneUncertain && !isUndertoneUnavailable;
 
   const AnalysisResultModel({
     this.analysisId,
@@ -188,10 +262,20 @@ class AnalysisResultModel {
     this.localPhotoPath,
     this.createdAt,
     required this.skinTone,
+    this.skinToneStatus = 'completed',
     required this.skinToneHex,
     required this.undertone,
     required this.undertoneHex,
+    this.undertoneStatus = 'completed',
+    this.undertoneConfidence,
+    this.undertoneExplanation,
+    this.undertoneRecommendation,
+    this.undertoneQualityConcerns = const [],
     required this.personalColor,
+    this.personalColorStatus = 'completed',
+    this.personalColorConfidenceLevel,
+    this.personalColorExplanation,
+    this.personalColorRecommendation,
     this.summary =
         'Palet warna hangat dengan nuansa earthy yang bisa kamu jadikan referensi.',
     this.confidence = '',
@@ -220,10 +304,20 @@ class AnalysisResultModel {
     String? localPhotoPath,
     String? createdAt,
     String? skinTone,
+    String? skinToneStatus,
     int? skinToneHex,
     String? undertone,
     int? undertoneHex,
+    String? undertoneStatus,
+    String? undertoneConfidence,
+    String? undertoneExplanation,
+    String? undertoneRecommendation,
+    List<String>? undertoneQualityConcerns,
     String? personalColor,
+    String? personalColorStatus,
+    String? personalColorConfidenceLevel,
+    String? personalColorExplanation,
+    String? personalColorRecommendation,
     String? summary,
     String? confidence,
     double? skinToneConfidence,
@@ -246,10 +340,25 @@ class AnalysisResultModel {
       localPhotoPath: localPhotoPath ?? this.localPhotoPath,
       createdAt: createdAt ?? this.createdAt,
       skinTone: skinTone ?? this.skinTone,
+      skinToneStatus: skinToneStatus ?? this.skinToneStatus,
       skinToneHex: skinToneHex ?? this.skinToneHex,
       undertone: undertone ?? this.undertone,
       undertoneHex: undertoneHex ?? this.undertoneHex,
+      undertoneStatus: undertoneStatus ?? this.undertoneStatus,
+      undertoneConfidence: undertoneConfidence ?? this.undertoneConfidence,
+      undertoneExplanation: undertoneExplanation ?? this.undertoneExplanation,
+      undertoneRecommendation:
+          undertoneRecommendation ?? this.undertoneRecommendation,
+      undertoneQualityConcerns:
+          undertoneQualityConcerns ?? this.undertoneQualityConcerns,
       personalColor: personalColor ?? this.personalColor,
+      personalColorStatus: personalColorStatus ?? this.personalColorStatus,
+      personalColorConfidenceLevel:
+          personalColorConfidenceLevel ?? this.personalColorConfidenceLevel,
+      personalColorExplanation:
+          personalColorExplanation ?? this.personalColorExplanation,
+      personalColorRecommendation:
+          personalColorRecommendation ?? this.personalColorRecommendation,
       summary: summary ?? this.summary,
       confidence: confidence ?? this.confidence,
       skinToneConfidence: skinToneConfidence ?? this.skinToneConfidence,
@@ -280,7 +389,23 @@ class AnalysisResultModel {
       'skinToneHex': skinToneHex,
       'undertone': undertone,
       'undertoneHex': undertoneHex,
+      'undertoneStatus': undertoneStatus,
+      if (undertoneConfidence != null)
+        'undertoneConfidence': undertoneConfidence,
+      if (undertoneExplanation != null)
+        'undertoneExplanation': undertoneExplanation,
+      if (undertoneRecommendation != null)
+        'undertoneRecommendation': undertoneRecommendation,
+      if (undertoneQualityConcerns.isNotEmpty)
+        'undertoneQualityConcerns': undertoneQualityConcerns,
       'personalColor': personalColor,
+      'personalColorStatus': personalColorStatus,
+      if (personalColorConfidenceLevel != null)
+        'personalColorConfidenceLevel': personalColorConfidenceLevel,
+      if (personalColorExplanation != null)
+        'personalColorExplanation': personalColorExplanation,
+      if (personalColorRecommendation != null)
+        'personalColorRecommendation': personalColorRecommendation,
       'summary': summary,
       'confidence': confidence,
       if (skinToneConfidence != null) 'skinToneConfidence': skinToneConfidence,
@@ -310,9 +435,46 @@ class AnalysisResultModel {
         ? Map<String, dynamic>.from(json['undertone'] as Map)
         : const <String, dynamic>{};
 
-    final skinToneLabel = (skinToneObj['label'] ?? '').toString().trim();
-    final personalColorLabel =
-        (personalColorObj['label'] ?? '').toString().trim();
+    final rawSkinStatus =
+        (skinToneObj['status'] ?? 'completed').toString().trim().toLowerCase();
+    final rawSkinLabel = (skinToneObj['label'] ?? '').toString().trim();
+    String skinToneLabel;
+    String resolvedSkinStatus;
+    if (rawSkinStatus == 'uncertain' ||
+        rawSkinLabel.toLowerCase() == 'uncertain') {
+      skinToneLabel = 'Belum Pasti';
+      resolvedSkinStatus = 'uncertain';
+    } else if (rawSkinStatus == 'unavailable' ||
+        rawSkinStatus == 'failed' ||
+        rawSkinLabel.isEmpty) {
+      skinToneLabel = 'Tidak Tersedia';
+      resolvedSkinStatus = 'unavailable';
+    } else {
+      skinToneLabel = rawSkinLabel;
+      resolvedSkinStatus = 'completed';
+    }
+    final rawPcStatus =
+        (personalColorObj['status'] ?? 'completed').toString().trim().toLowerCase();
+    final rawPcLabel = (personalColorObj['label'] ?? '').toString().trim();
+    final rawPcConfLevel =
+        personalColorObj['confidence_level']?.toString().trim();
+    final rawPcExpl = personalColorObj['explanation']?.toString().trim();
+    final rawPcRec = personalColorObj['recommendation']?.toString().trim();
+
+    String personalColorLabel;
+    String resolvedPcStatus;
+    if (rawPcStatus == 'uncertain' || rawPcLabel.toLowerCase() == 'uncertain') {
+      personalColorLabel = 'Belum Pasti';
+      resolvedPcStatus = 'uncertain';
+    } else if (rawPcStatus == 'unavailable' ||
+        rawPcStatus == 'failed' ||
+        rawPcLabel.isEmpty) {
+      personalColorLabel = 'Tidak Tersedia';
+      resolvedPcStatus = 'unavailable';
+    } else {
+      personalColorLabel = rawPcLabel;
+      resolvedPcStatus = 'completed';
+    }
 
     final skinToneConf = (skinToneObj['confidence'] as num?)?.toDouble();
     final personalColorConf =
@@ -329,11 +491,44 @@ class AnalysisResultModel {
 
     final rawUndertoneStatus =
         (undertoneObj['status'] ?? 'deferred').toString().trim().toLowerCase();
-    final rawUndertoneLabel = undertoneObj['label']?.toString().trim();
-    final bool undertoneDeferred = rawUndertoneStatus == 'deferred' ||
-        isDeferredUndertoneValue(rawUndertoneLabel);
-    final resolvedUndertone =
-        undertoneDeferred ? deferredUndertoneLabel : rawUndertoneLabel!;
+    final rawUndertoneLabel = undertoneObj['label']?.toString().trim() ?? '';
+    final rawUtConf = undertoneObj['confidence']?.toString().trim();
+    final rawUtExpl = undertoneObj['explanation']?.toString().trim();
+    final rawUtRec = undertoneObj['recommendation']?.toString().trim();
+    final rawUtConcerns = undertoneObj['quality_concern'];
+    final parsedUtConcerns = rawUtConcerns is List
+        ? rawUtConcerns
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList()
+        : const <String>[];
+
+    String resolvedUndertone;
+    String resolvedUtStatus;
+    int resolvedUtHex;
+
+    if (rawUndertoneStatus == 'completed' &&
+        (rawUndertoneLabel.toLowerCase() == 'warm' ||
+            rawUndertoneLabel.toLowerCase() == 'cool' ||
+            rawUndertoneLabel.toLowerCase() == 'neutral')) {
+      resolvedUndertone = formatUndertoneDisplayLabel(rawUndertoneLabel);
+      resolvedUtStatus = 'completed';
+      resolvedUtHex = swatchHexForUndertone(resolvedUndertone);
+    } else if (rawUndertoneStatus == 'uncertain' ||
+        rawUndertoneLabel.toLowerCase() == 'uncertain') {
+      resolvedUndertone = uncertainUndertoneLabel;
+      resolvedUtStatus = 'uncertain';
+      resolvedUtHex = deferredUndertoneHex;
+    } else if (rawUndertoneStatus == 'unavailable' ||
+        rawUndertoneStatus == 'failed') {
+      resolvedUndertone = unavailableUndertoneLabel;
+      resolvedUtStatus = 'unavailable';
+      resolvedUtHex = deferredUndertoneHex;
+    } else {
+      resolvedUndertone = deferredUndertoneLabel;
+      resolvedUtStatus = 'deferred';
+      resolvedUtHex = deferredUndertoneHex;
+    }
 
     final warningsRaw = json['quality_warnings'];
     final parsedWarnings = warningsRaw is List
@@ -349,10 +544,28 @@ class AnalysisResultModel {
 
     return AnalysisResultModel(
       skinTone: skinToneLabel,
+      skinToneStatus: resolvedSkinStatus,
       skinToneHex: resolvedSkinHex,
       undertone: resolvedUndertone,
-      undertoneHex: deferredUndertoneHex,
+      undertoneHex: resolvedUtHex,
+      undertoneStatus: resolvedUtStatus,
+      undertoneConfidence:
+          (rawUtConf != null && rawUtConf.isNotEmpty) ? rawUtConf : null,
+      undertoneExplanation:
+          (rawUtExpl != null && rawUtExpl.isNotEmpty) ? rawUtExpl : null,
+      undertoneRecommendation:
+          (rawUtRec != null && rawUtRec.isNotEmpty) ? rawUtRec : null,
+      undertoneQualityConcerns: parsedUtConcerns,
       personalColor: personalColorLabel,
+      personalColorStatus: resolvedPcStatus,
+      personalColorConfidenceLevel:
+          (rawPcConfLevel != null && rawPcConfLevel.isNotEmpty)
+              ? rawPcConfLevel
+              : null,
+      personalColorExplanation:
+          (rawPcExpl != null && rawPcExpl.isNotEmpty) ? rawPcExpl : null,
+      personalColorRecommendation:
+          (rawPcRec != null && rawPcRec.isNotEmpty) ? rawPcRec : null,
       summary: defaultSummaryForPersonalColor(
         personalColorLabel,
         skinToneLabel,

@@ -37,7 +37,6 @@ void main() {
             {'name': '01 Shade', 'hex': 0xFFB6634B},
           ],
           'shopeeUrl': 'https://shopee.co.id',
-          'tokopediaUrl': 'https://tokopedia.com',
         };
 
     return [

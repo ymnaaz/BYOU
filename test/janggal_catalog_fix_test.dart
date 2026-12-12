@@ -180,7 +180,6 @@ void main() {
         'price': 39000,
         'image_url': 'https://guardianindonesia.co.id/media/catalog/product/28/3125729~1_20260702152256_3336.png?format=jpeg',
         'shopee_url': 'https://id.shp.ee/PyqUuG33',
-        'tokopedia_url': '',
         'shades': [
           {'id': 's1', 'name': '01 Neutral Fair', 'color_hex': '#F3D5C3', 'skin_tone': 'Light', 'undertone': 'Neutral', 'personal_color': 'Warm Spring', 'shade_image_url': 'https://guardianindonesia.co.id/media/catalog/product/52/3125729~2_20260702152259_4735.png?format=jpeg'},
           {'id': 's2', 'name': '03 Warm Ivory', 'color_hex': '#DCB695', 'skin_tone': 'Medium', 'undertone': 'Warm', 'personal_color': 'Warm Autumn', 'shade_image_url': 'https://guardianindonesia.co.id/media/catalog/product/7/3125791~2_20260702152310_9904.png?format=jpeg'},
@@ -197,7 +196,6 @@ void main() {
         'price': 159000,
         'image_url': 'https://cdn.shopify.com/s/files/1/0588/6014/2757/files/IC_STEEL_1200x1600_d9ba239b-a304-4b78-bf43-7163cfe39a0a.jpg?v=1682583453',
         'shopee_url': 'https://id.shp.ee/osKiVZh4',
-        'tokopedia_url': '',
         'shades': [
           {'id': 'g1', 'name': 'Bronze Goddess', 'color_hex': '#9E5B37', 'skin_tone': 'Light, Medium, Deep', 'undertone': 'Warm', 'personal_color': 'Warm Autumn', 'shade_image_url': 'https://cdn.shopify.com/s/files/1/0588/6014/2757/products/bronze_swatch.jpg?v=1682583453'},
           {'id': 'g2', 'name': 'Pink Goddess', 'color_hex': '#CC7788', 'skin_tone': 'Light, Medium, Deep', 'undertone': 'Cool', 'personal_color': 'Cool Summer', 'shade_image_url': 'https://cdn.shopify.com/s/files/1/0588/6014/2757/products/pink_swatch.jpg?v=1682583453'},
@@ -214,7 +212,6 @@ void main() {
         'price': 139000,
         'image_url': 'https://images.somethinc.com/uploads/products/thumbs/500x500/EYESHADOW-PALETTE_THE-NOBLES-Eyeshadow-Palette-01.jpg',
         'shopee_url': 'https://shopee.co.id/SOMETHINC-The-Nobles-Pro-Pocket-Eyeshadow-Palette-SisterBeauty-Somethinc-The-Nobles-Eyeshadow-Palette-Volume-1-Eyeshadow-Daily-Look-Volume-2-Eyeshadow-Glam-Look-i.851665924.23981106473',
-        'tokopedia_url': '',
         'shades': [
           {'id': 'n1', 'name': 'Vol. 1 Warm Earthy', 'color_hex': '#B06138', 'skin_tone': 'Light, Medium, Deep', 'undertone': 'Warm', 'personal_color': 'Warm Autumn', 'shade_image_url': 'https://guardianindonesia.co.id/media/catalog/product/3/1/3113611.jpg?optimize=high&bg-color=255,255,255&fit=bounds&height=&width='},
           {'id': 'n2', 'name': 'Vol. 2 Cool Mauve & Berry', 'color_hex': '#8A4F65', 'skin_tone': 'Light, Medium, Deep', 'undertone': 'Cool', 'personal_color': 'Cool Winter', 'shade_image_url': 'https://img.lazcdn.com/g/p/ad0410462c47cd861febc6c4da6b2af0.jpg_720x720q80.jpg'},
@@ -230,7 +227,6 @@ void main() {
         'price': 99000,
         'image_url': 'https://d2jlkn4m127vak.cloudfront.net/medias/products/thumbnail-1648545788.png',
         'shopee_url': 'https://id.shp.ee/z4fiBdt4',
-        'tokopedia_url': '',
         'shades': [
           {'id': 'w1', 'name': '01 Sunset Brown', 'color_hex': '#A05C38', 'skin_tone': 'Light, Medium, Deep', 'undertone': 'Warm', 'personal_color': 'Warm Autumn', 'shade_image_url': 'https://s3-ap-southeast-1.amazonaws.com/img-sociolla/img/p/3/0/0/2/9/30029-large_default.jpg'},
           {'id': 'w2', 'name': '02 Rose Glow', 'color_hex': '#BF6778', 'skin_tone': 'Light, Medium, Deep', 'undertone': 'Cool', 'personal_color': 'Cool Summer', 'shade_image_url': 'https://img.lazcdn.com/g/p/60f0fdb937ed756297f3026f88a2b33a.jpg_720x720q80.jpg'},
@@ -246,7 +242,6 @@ void main() {
         'price': 99000,
         'image_url': 'https://guardianindonesia.co.id/media/catalog/product/17/3125149~1_20250717144317_4713.png?format=jpeg',
         'shopee_url': 'https://id.shp.ee/3QZz6joL',
-        'tokopedia_url': '',
         'shades': [
           {'id': 'cf1', 'name': 'Summer Crush', 'color_hex': '#E87D65', 'skin_tone': 'Light, Medium', 'undertone': 'Warm', 'personal_color': 'Warm Spring', 'shade_image_url': 'https://guardianindonesia.co.id/media/catalog/product/24/3125206~3_20250717143125_7896.png?format=jpeg'},
           {'id': 'cf2', 'name': 'Ma Cherie', 'color_hex': '#9B2A44', 'skin_tone': 'Medium, Deep', 'undertone': 'Cool', 'personal_color': 'Cool Winter', 'shade_image_url': 'https://guardianindonesia.co.id/media/catalog/product/16/3125148~3_20250717144259_7125.png?format=jpeg'},

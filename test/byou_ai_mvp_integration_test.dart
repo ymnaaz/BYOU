@@ -9,6 +9,7 @@ import 'package:cocokin/halaman/rekomendasi_page.dart';
 import 'package:cocokin/models/product_model.dart';
 import 'package:cocokin/services/analysis_history_store.dart';
 import 'package:cocokin/services/api_service.dart';
+import 'package:cocokin/services/gemini_config.dart';
 import 'package:cocokin/services/premium_access_helper.dart';
 import 'package:cocokin/services/product_matching_helper.dart';
 
@@ -137,10 +138,10 @@ void main() {
     );
 
     test(
-      '5. Backend tidak aktif melempar AiAnalysisException server_unreachable dan TIDAK mengarang hasil',
+      '5. Tanpa GEMINI_API_KEY melempar AiAnalysisException api_key_missing dan TIDAK mengarang hasil',
       () async {
-        HttpOverrides.global = null;
-        ApiService.setServerHost('127.0.0.1:18999');
+        GeminiConfig.setTestOverrides(apiKey: '');
+        addTearDown(GeminiConfig.resetTestOverrides);
         final dummyJpeg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10]);
 
         await expectLater(
@@ -152,7 +153,7 @@ void main() {
           ),
           throwsA(
             isA<AiAnalysisException>()
-                .having((e) => e.errorCode, 'errorCode', 'server_unreachable'),
+                .having((e) => e.errorCode, 'errorCode', 'api_key_missing'),
           ),
         );
       },

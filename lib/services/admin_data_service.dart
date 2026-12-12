@@ -198,7 +198,7 @@ class SupabaseAdminDataGateway implements AdminDataGateway {
 
   static const String _adminProductSelect =
       'id, legacy_id, name, brand, category, product_type, description, '
-      'price, shopee_url, tokopedia_url, image_url, is_active, created_at, updated_at, '
+      'price, shopee_url, image_url, is_active, created_at, updated_at, '
       'shades(id, product_id, name, color_hex, skin_tone, undertone, personal_color, shade_image_url, sort_order, created_at)';
 
   @override
@@ -469,7 +469,6 @@ class SupabaseAdminDataGateway implements AdminDataGateway {
       'description': (payload['description'] ?? '').toString().trim(),
       'price': price,
       'shopee_url': (payload['shopee_url'] ?? '').toString().trim(),
-      'tokopedia_url': (payload['tokopedia_url'] ?? '').toString().trim(),
       'image_url': (payload['image_url'] ?? '').toString().trim().isEmpty
           ? null
           : (payload['image_url'] ?? '').toString().trim(),
@@ -590,10 +589,6 @@ class SupabaseAdminDataGateway implements AdminDataGateway {
     }
     if (updates.containsKey('shopee_url')) {
       dbUpdates['shopee_url'] = (updates['shopee_url'] ?? '').toString().trim();
-    }
-    if (updates.containsKey('tokopedia_url')) {
-      dbUpdates['tokopedia_url'] =
-          (updates['tokopedia_url'] ?? '').toString().trim();
     }
     if (updates.containsKey('image_url')) {
       final img = (updates['image_url'] ?? '').toString().trim();

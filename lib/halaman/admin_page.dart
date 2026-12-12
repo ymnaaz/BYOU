@@ -1621,7 +1621,6 @@ class _AdminPageState extends State<AdminPage> {
     final desc = (product['description'] ?? '').toString().trim();
     final price = (product['price'] as num?)?.toInt() ?? 0;
     final shopee = (product['shopee_url'] ?? '').toString().trim();
-    final tokopedia = (product['tokopedia_url'] ?? '').toString().trim();
     final imgUrl = (product['image_url'] ?? '').toString().trim();
     final isActive = product['is_active'] != false;
     final shades = (product['shades'] as List? ?? const [])
@@ -1728,16 +1727,6 @@ class _AdminPageState extends State<AdminPage> {
               if (shopee.isNotEmpty)
                 Text(
                   'Shopee: $shopee',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: CocokinColors.textMuted,
-                  ),
-                ),
-              if (tokopedia.isNotEmpty)
-                Text(
-                  'Tokopedia: $tokopedia',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -2045,9 +2034,6 @@ class _AdminPageState extends State<AdminPage> {
     final shopeeCtrl = TextEditingController(
       text: (existing?['shopee_url'] ?? '').toString(),
     );
-    final tokopediaCtrl = TextEditingController(
-      text: (existing?['tokopedia_url'] ?? '').toString(),
-    );
 
     String selectedCat = (existing?['category'] ?? 'Complexion').toString();
     if (!AdminCatalogConstants.officialCategories.contains(selectedCat)) {
@@ -2074,7 +2060,6 @@ class _AdminPageState extends State<AdminPage> {
             priceCtrl,
             descCtrl,
             shopeeCtrl,
-            tokopediaCtrl,
           ],
           child: StatefulBuilder(
             builder: (ctx, setDialogState) {
@@ -2160,7 +2145,6 @@ class _AdminPageState extends State<AdminPage> {
                 'price': parsedPrice,
                 'description': descCtrl.text.trim(),
                 'shopee_url': shopeeCtrl.text.trim(),
-                'tokopedia_url': tokopediaCtrl.text.trim(),
                 'image_url': finalImageUrl,
                 'is_active': isActive,
               };
@@ -2278,12 +2262,6 @@ class _AdminPageState extends State<AdminPage> {
                         controller: shopeeCtrl,
                         label: 'Link Pembelian Shopee',
                         hint: 'https://shopee.co.id/...',
-                      ),
-                      const SizedBox(height: 10),
-                      _buildDialogTextField(
-                        controller: tokopediaCtrl,
-                        label: 'Link Pembelian Tokopedia',
-                        hint: 'https://www.tokopedia.com/...',
                       ),
                       const SizedBox(height: 8),
                       SwitchListTile(

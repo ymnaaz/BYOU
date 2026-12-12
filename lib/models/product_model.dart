@@ -14,7 +14,6 @@ class ProductModel {
   final String? shadeImageUrl;
   final List<Map<String, dynamic>> allShades;
   final String shopeeUrl;
-  final String tokopediaUrl;
 
   const ProductModel({
     required this.id,
@@ -32,7 +31,6 @@ class ProductModel {
     this.shadeImageUrl,
     required this.allShades,
     required this.shopeeUrl,
-    required this.tokopediaUrl,
   });
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
@@ -58,7 +56,6 @@ class ProductModel {
       shadeImageUrl: rawShadeImg.isNotEmpty ? rawShadeImg : null,
       allShades: (json['allShades'] as List).cast<Map<String, dynamic>>(),
       shopeeUrl: json['shopeeUrl'] as String,
-      tokopediaUrl: json['tokopediaUrl'] as String,
     );
   }
 }
@@ -541,6 +538,9 @@ class AnalysisResultModel {
     final confidenceStr = skinToneConf != null
         ? '${(skinToneConf * 100).toStringAsFixed(1)}%'
         : '';
+    final parsedMetrics = json['metrics'] is Map
+        ? Map<String, dynamic>.from(json['metrics'] as Map)
+        : null;
 
     return AnalysisResultModel(
       skinTone: skinToneLabel,
@@ -577,6 +577,7 @@ class AnalysisResultModel {
       qualityWarnings: parsedWarnings,
       modelStatus: json['model_status']?.toString(),
       palette: defaultPaletteForPersonalColor(personalColorLabel),
+      metrics: parsedMetrics,
       isPremiumLocked: true,
     );
   }

@@ -43,7 +43,6 @@ const List<Map<String, dynamic>> kCatalogProducts = [
       },
     ],
     'shopeeUrl': 'https://shopee.co.id/search?keyword=lip%20cream%20warm%20terracotta',
-    'tokopediaUrl': 'https://www.tokopedia.com/search?st=product&q=lip%20cream%20terracotta',
   },
   {
     'id': 'prod-2',
@@ -82,7 +81,6 @@ const List<Map<String, dynamic>> kCatalogProducts = [
       },
     ],
     'shopeeUrl': 'https://shopee.co.id/search?keyword=blush%20peach%20sun',
-    'tokopediaUrl': 'https://www.tokopedia.com/search?st=product&q=blush%20peach',
   },
   {
     'id': 'prod-3',
@@ -121,7 +119,6 @@ const List<Map<String, dynamic>> kCatalogProducts = [
       },
     ],
     'shopeeUrl': 'https://shopee.co.id/search?keyword=eyeshadow%20palette%20brown',
-    'tokopediaUrl': 'https://www.tokopedia.com/search?st=product&q=eyeshadow%20palette%20brown',
   },
   {
     'id': 'prod-4',
@@ -160,7 +157,6 @@ const List<Map<String, dynamic>> kCatalogProducts = [
       },
     ],
     'shopeeUrl': 'https://shopee.co.id/search?keyword=cushion%20warm%20sand',
-    'tokopediaUrl': 'https://www.tokopedia.com/search?st=product&q=cushion%20warm%20sand',
   },
 ];
 

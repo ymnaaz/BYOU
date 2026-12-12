@@ -84,7 +84,6 @@ class FakeAdminGateway implements AdminDataGateway {
       'price': payload['price'],
       'description': payload['description'] ?? '',
       'shopee_url': payload['shopee_url'] ?? '',
-      'tokopedia_url': payload['tokopedia_url'] ?? '',
       'image_url': payload['image_url'] ?? '',
       'is_active': payload['is_active'] != false,
       'created_at': '2026-12-08T12:00:00Z',
@@ -367,7 +366,6 @@ void main() {
         'price': 79000,
         'description': 'Lip matte tahan lama.',
         'shopee_url': '',
-        'tokopedia_url': '',
         'image_url': '',
         'shades': [
           {
@@ -498,7 +496,6 @@ void main() {
             'price': 89000,
             'description': 'Glossy liquid lip.',
             'shopee_url': '',
-            'tokopedia_url': '',
             'image_url': '',
             'is_active': true,
             'created_at': '2026-12-08T08:00:00Z',

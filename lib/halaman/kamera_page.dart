@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../main.dart';
 import '../services/analysis_history_store.dart';
-import '../services/api_service.dart';
 import '../services/camera_image_helper.dart';
 
 enum CameraPermissionStatus {
@@ -254,6 +253,7 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
         cropRectInViewport: cropRect,
         matrixStorage: _transformController.value.storage,
         useUnclippedCover: _selectedImageSize != null,
+        maxOutputDimension: 720,
       );
 
       final croppedPath = await CameraImageHelper.saveCroppedPhotoFile(
@@ -638,84 +638,18 @@ class _KameraPageState extends State<KameraPage> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _showServerIpDialog() async {
-    final controller = TextEditingController(text: ApiService.serverHost);
-    final chosenHost = await showDialog<String>(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: CocokinColors.bgMain,
-          title: const Text(
-            'Koneksi Server Analisis',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: CocokinColors.textDark,
-            ),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Masukkan alamat IP laptop jika server analisis dijalankan melalui jaringan Wi-Fi yang sama:',
-                style: TextStyle(fontSize: 12, color: CocokinColors.textBody),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: controller,
-                style: const TextStyle(fontSize: 12.5),
-                decoration: InputDecoration(
-                  hintText: 'localhost atau 192.168.1.x',
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: CocokinColors.primaryMauve,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Simpan'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (chosenHost != null && chosenHost.isNotEmpty) {
-      setState(() {
-        ApiService.setServerHost(chosenHost);
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GestureDetector(
-          onLongPress: _showServerIpDialog,
-          child: const Text(
-            'BYOU COLOR ANALYSIS',
-            style: TextStyle(
-              fontSize: 10.5,
-              letterSpacing: 1.2,
-              fontWeight: FontWeight.w700,
-              color: CocokinColors.primaryMauve,
-            ),
+        const Text(
+          'BYOU COLOR ANALYSIS',
+          style: TextStyle(
+            fontSize: 10.5,
+            letterSpacing: 1.2,
+            fontWeight: FontWeight.w700,
+            color: CocokinColors.primaryMauve,
           ),
         ),
         const SizedBox(height: 4),

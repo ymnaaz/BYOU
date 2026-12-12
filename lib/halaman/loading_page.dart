@@ -92,8 +92,10 @@ class _LoadingPageState extends State<LoadingPage> {
         return 'Server Analisis Tidak Terjangkau';
       case 'gemini_unavailable':
       case 'service_unavailable':
+      case 'model_not_found':
       case 'rate_limited':
       case 'api_key_missing':
+      case 'auth_error':
         return 'Layanan Analisis Sementara Tidak Tersedia';
       default:
         return 'Analisis Tidak Dapat Diselesaikan';

@@ -61,7 +61,6 @@ void main() {
         },
       ],
       'shopeeUrl': 'https://shopee.co.id/search?keyword=Brand%20X%20Velvet%20Lip%20Cream',
-      'tokopediaUrl': 'https://www.tokopedia.com/search?st=product&q=Brand%20X%20Velvet%20Lip%20Cream',
     },
     {
       'id': 'prod-blush-2',
@@ -97,7 +96,6 @@ void main() {
         },
       ],
       'shopeeUrl': 'https://shopee.co.id/search?keyword=Brand%20Y%20Silky%20Blush',
-      'tokopediaUrl': 'https://www.tokopedia.com/search?st=product&q=Brand%20Y%20Silky%20Blush',
     },
   ];
 
@@ -257,7 +255,7 @@ void main() {
       );
       expect(find.textContaining('Undertone: Warm'), findsOneWidget);
       expect(find.text('Beli di Shopee ↗'), findsOneWidget);
-      expect(find.text('Beli di Tokopedia ↗'), findsOneWidget);
+      expect(find.text('Beli di Tokopedia ↗'), findsNothing);
 
       // Ganti ke shade 01 Dusty Rose -> foto ikut berubah ke URL Dusty Rose
       await tester.ensureVisible(find.text('01 Dusty Rose'));

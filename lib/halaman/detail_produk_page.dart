@@ -554,29 +554,6 @@ class _DetailProdukPageState extends State<DetailProdukPage> {
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: () => _openExternalMarketplaceUrl(
-                context,
-                'Tokopedia',
-                p['tokopediaUrl'] as String? ?? '',
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: CocokinColors.textDark,
-                side: const BorderSide(color: CocokinColors.borderCard),
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              child: const Text(
-                'Beli di Tokopedia ↗',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-              ),
-            ),
-          ),
         ],
       ),
     );

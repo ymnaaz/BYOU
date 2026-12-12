@@ -45,7 +45,6 @@ void main() {
         'description': 'Lip cream matte tahan lama.',
         'price': 95000,
         'shopee_url': '',
-        'tokopedia_url': '',
         'image_url': 'lip_101.png',
         'shades': [
           {
@@ -82,10 +81,7 @@ void main() {
         (mapped['shopeeUrl'] as String).startsWith('https://shopee.co.id/search'),
         isTrue,
       );
-      expect(
-        (mapped['tokopediaUrl'] as String).startsWith('https://www.tokopedia.com/search'),
-        isTrue,
-      );
+      expect(mapped.containsKey('tokopediaUrl'), isFalse);
 
       // Verifikasi scoring +3/+2/+2 tetap memilih shade terbaik & meneruskan shadeId UUID
       const analysis = AnalysisResultModel(

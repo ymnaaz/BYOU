@@ -2,12 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:cocokin/halaman/hasil_page.dart';
 import 'package:cocokin/halaman/rekomendasi_page.dart';
 import 'package:cocokin/models/product_model.dart';
 import 'package:cocokin/services/api_service.dart';
 import 'package:cocokin/services/gemini_config.dart';
 import 'package:cocokin/services/gemini_face_analysis_service.dart';
+import 'package:cocokin/services/lighting_quality_helper.dart';
+import 'package:cocokin/services/premium_access_helper.dart';
 import 'package:cocokin/services/product_matching_helper.dart';
 
 class _CapturedRequest {
@@ -120,6 +124,8 @@ String _wrapGeminiEnvelope(Map<String, dynamic> structuredJson) {
 
 Map<String, dynamic> _validGeminiPayload({
   String skinToneLabel = 'Medium',
+  Object? mstScale,
+  bool includeMstScale = true,
   String skinToneHex = '#C6946E',
   String undertoneLabel = 'warm',
   String personalColorSeason = 'Autumn',
@@ -132,6 +138,12 @@ Map<String, dynamic> _validGeminiPayload({
   List<String> qualityWarnings = const [],
   List<String> qualityConcern = const [],
 }) {
+  final Object resolvedMst = mstScale ??
+      (skinToneLabel.toLowerCase() == 'light'
+          ? 3
+          : skinToneLabel.toLowerCase() == 'deep'
+              ? 7
+              : 5);
   return {
     'face_validation': {
       'face_count': faceCount,
@@ -141,6 +153,7 @@ Map<String, dynamic> _validGeminiPayload({
     },
     'skin_tone': {
       'label': skinToneLabel,
+      if (includeMstScale) 'mst_scale': resolvedMst,
       'hex': skinToneHex,
       'confidence': 'high',
       'explanation': 'Kecerahan kulit alami wajah berada pada kategori $skinToneLabel.',
@@ -180,11 +193,13 @@ void main() {
       fallbackModels: 'gemini-2.5-flash-lite',
     );
     GeminiFaceAnalysisService.httpClientFactoryOverride = null;
+    GeminiFaceAnalysisService.lightingEvaluatorOverride = null;
   });
 
   tearDown(() {
     GeminiConfig.resetTestOverrides();
     GeminiFaceAnalysisService.httpClientFactoryOverride = null;
+    GeminiFaceAnalysisService.lightingEvaluatorOverride = null;
   });
 
   group('GeminiConfig — Daftar Prioritas Model', () {
@@ -249,12 +264,13 @@ void main() {
           expect(captured.headers['x-goog-api-key'], 'test-secret-gemini-key-12345');
           expect(captured.headers['content-type'], 'application/json');
           final reqBody = captured.jsonBody;
-          expect(reqBody['generationConfig']['temperature'], 0.1);
+          expect(reqBody['generationConfig']['temperature'], 0.0);
+          expect(reqBody['generationConfig']['seed'], 42);
           expect(reqBody['generationConfig']['responseMimeType'], 'application/json');
           expect(reqBody['generationConfig']['responseSchema'], isA<Map>());
           expect(
             reqBody['generationConfig']['thinkingConfig']['thinkingBudget'],
-            0,
+            128,
           );
           final inlineData = reqBody['contents'][0]['parts'][1]['inline_data'];
           expect(inlineData['mime_type'], c.$10);
@@ -283,7 +299,15 @@ void main() {
           expect(result.personalColorRecommendation, isNotEmpty);
           expect(result.palette, isNotEmpty);
           expect(result.summary, isNotEmpty);
+          final expectedMst = c.$1 == 'Light'
+              ? 3
+              : c.$1 == 'Deep'
+                  ? 7
+                  : 5;
+          expect(result.skinToneSubLabel, c.$1);
           expect(result.metrics, {
+            'mst_scale': expectedMst,
+            'skin_tone_sub_label': c.$1,
             'value': c.$6,
             'chroma': c.$7,
             'contrast': c.$8,
@@ -925,6 +949,327 @@ void main() {
       expect(calledUris[0], contains('gemini-2.5-flash:generateContent'));
       expect(calledUris[1], contains('gemini-2.5-flash-lite:generateContent'));
       expect(calledUris[2], contains('gemini-2.0-flash:generateContent'));
+    });
+  });
+
+  group('GeminiFaceAnalysisService — MST Scale (1..10) & Cue Card Skin Tone', () {
+    test('Pemetaan seluruh mst_scale (1..10) menghasilkan kategori utama & sub-label rinci yang tepat serta tersimpan di metrics', () async {
+      final expectedMappings = <int, ({String category, String subLabel})>{
+        1: (category: 'Light', subLabel: 'Fair'),
+        2: (category: 'Light', subLabel: 'Fair to Light'),
+        3: (category: 'Light', subLabel: 'Light'),
+        4: (category: 'Medium', subLabel: 'Light to Medium'),
+        5: (category: 'Medium', subLabel: 'Medium'),
+        6: (category: 'Medium', subLabel: 'Medium to Deep'),
+        7: (category: 'Deep', subLabel: 'Deep'),
+        8: (category: 'Deep', subLabel: 'Deep'),
+        9: (category: 'Deep', subLabel: 'Rich Deep'),
+        10: (category: 'Deep', subLabel: 'Rich Deep'),
+      };
+
+      for (final entry in expectedMappings.entries) {
+        final mst = entry.key;
+        final expected = entry.value;
+        final payload = _validGeminiPayload(
+          skinToneLabel: expected.category,
+          mstScale: mst,
+        );
+
+        final result = await GeminiFaceAnalysisService.analyzeFaceBytes(
+          dummyJpeg,
+          analysisId: 'anl_mst_$mst',
+          httpClientFactory: () => _MockHttpClient(
+            _CapturedRequest(),
+            (_) async => _MockHttpClientResponse(200, _wrapGeminiEnvelope(payload)),
+          ),
+        );
+
+        expect(result.skinTone, expected.category);
+        expect(result.skinToneSubLabel, expected.subLabel);
+        expect(result.metrics?['mst_scale'], mst);
+        expect(result.metrics?['skin_tone_sub_label'], expected.subLabel);
+      }
+    });
+
+    test('Nilai mst_scale di luar 1..10 atau tipe salah ditolak sebagai invalid_response', () async {
+      GeminiConfig.setTestOverrides(
+        apiKey: 'test-secret-gemini-key-12345',
+        model: 'gemini-2.5-flash',
+        fallbackModels: '',
+      );
+
+      final invalidCases = [
+        _validGeminiPayload(mstScale: 0),
+        _validGeminiPayload(mstScale: 11),
+        _validGeminiPayload(mstScale: -1),
+        _validGeminiPayload(mstScale: '5'),
+        _validGeminiPayload(includeMstScale: false),
+      ];
+
+      for (final payload in invalidCases) {
+        await expectLater(
+          () => GeminiFaceAnalysisService.analyzeFaceBytes(
+            dummyJpeg,
+            httpClientFactory: () => _MockHttpClient(
+              _CapturedRequest(),
+              (_) async => _MockHttpClientResponse(200, _wrapGeminiEnvelope(payload)),
+            ),
+          ),
+          throwsA(
+            isA<AiAnalysisException>()
+                .having((e) => e.errorCode, 'errorCode', 'invalid_response'),
+          ),
+        );
+      }
+    });
+
+    testWidgets('Cue card Skin Tone di HasilPage menampilkan Medium dengan sub-judul Skin Tone (Light to Medium)', (tester) async {
+      final result = GeminiFaceAnalysisService.parseAndValidateGeminiResponse(
+        _validGeminiPayload(
+          skinToneLabel: 'Medium',
+          mstScale: 4,
+          undertoneLabel: 'warm',
+          personalColorSeason: 'Autumn',
+        ),
+        model: 'gemini-2.5-flash',
+        analysisId: 'anl_cue_card_mst4',
+      );
+
+      expect(result.skinTone, 'Medium');
+      expect(result.skinToneSubLabel, 'Light to Medium');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: HasilPage(
+                analysisResult: result,
+                accountType: AccountType.premium,
+                onGoToRekomendasi: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Medium'), findsOneWidget);
+      expect(find.text('Skin Tone (Light to Medium)'), findsOneWidget);
+      expect(find.text('Warm'), findsOneWidget);
+      expect(find.text('Undertone'), findsOneWidget);
+    });
+  });
+
+  group('GeminiFaceAnalysisService — Gemini 3 Determinisme, Lighting Metrics & Konsistensi', () {
+    test('Payload Gemini 3 memakai temperature 0.0, seed 42, thinkingLevel LOW (non-lite), tanpa MINIMAL, dan menyertakan metrik LightingQualityHelper', () async {
+      GeminiFaceAnalysisService.lightingEvaluatorOverride = (_) async =>
+          const LightingAssessment(
+            condition: LightingCondition.good,
+            isAcceptable: true,
+            statusLabel: 'Cahaya Baik',
+            instruction: 'OK',
+            meanLuma: 138.4,
+            darkClipRatio: 0.01,
+            brightClipRatio: 0.02,
+            leftRightLumaDiff: 6.5,
+            leftRightLumaRatio: 0.05,
+            darkerSideShadowRatio: 0.02,
+            labA: 14.2,
+            labB: 19.7,
+          );
+
+      for (final model in ['gemini-3.6-flash', 'gemini-3.8-flash']) {
+        GeminiConfig.setTestOverrides(
+          apiKey: 'test-secret-gemini-key-12345',
+          model: model,
+          fallbackModels: 'gemini-3.5-flash-lite',
+        );
+        final captured = _CapturedRequest();
+
+        await GeminiFaceAnalysisService.analyzeFaceBytes(
+          dummyJpeg,
+          httpClientFactory: () => _MockHttpClient(
+            captured,
+            (_) async => _MockHttpClientResponse(
+              200,
+              _wrapGeminiEnvelope(_validGeminiPayload()),
+            ),
+          ),
+        );
+
+        final genCfg =
+            captured.jsonBody['generationConfig'] as Map<String, dynamic>;
+        expect(genCfg['temperature'], 0.0);
+        expect(genCfg['seed'], 42);
+        expect(genCfg['thinkingConfig'], {'thinkingLevel': 'LOW'});
+        expect(genCfg['thinkingConfig']['thinkingLevel'], isNot('MINIMAL'));
+
+        final userText =
+            captured.jsonBody['contents'][0]['parts'][0]['text'] as String;
+        expect(
+          userText,
+          contains(
+            'Referensi pengukuran piksel wajah: meanLuma=138.4, CIE-Lab a*=14.2 (merah-hijau), CIE-Lab b*=19.7 (kuning-biru), selisih cahaya kiri-kanan=6.5.',
+          ),
+        );
+      }
+
+      // Model lite tidak mengirim thinkingConfig agar cepat & hemat kuota
+      for (final liteModel in ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest']) {
+        GeminiConfig.setTestOverrides(
+          apiKey: 'test-secret-gemini-key-12345',
+          model: liteModel,
+          fallbackModels: '',
+        );
+        final captured = _CapturedRequest();
+
+        await GeminiFaceAnalysisService.analyzeFaceBytes(
+          dummyJpeg,
+          httpClientFactory: () => _MockHttpClient(
+            captured,
+            (_) async => _MockHttpClientResponse(
+              200,
+              _wrapGeminiEnvelope(_validGeminiPayload()),
+            ),
+          ),
+        );
+
+        final genCfg =
+            captured.jsonBody['generationConfig'] as Map<String, dynamic>;
+        expect(genCfg['temperature'], 0.0);
+        expect(genCfg['seed'], 42);
+        expect(genCfg.containsKey('thinkingConfig'), isFalse);
+      }
+
+      expect(
+        GeminiFaceAnalysisService.defaultPrimaryModelTimeout,
+        const Duration(seconds: 30),
+      );
+    });
+
+    test('Penjaga konsistensi undertone <-> personal_color: warm+Winter -> hangat, cool+Spring -> sejuk, neutral valid 4 musim', () {
+      // warm + Winter -> Spring (clear & != deep) atau Autumn (selain itu)
+      final warmWinterDeep =
+          GeminiFaceAnalysisService.parseAndValidateGeminiResponse(
+        _validGeminiPayload(
+          undertoneLabel: 'warm',
+          personalColorSeason: 'Winter',
+          value: 'deep',
+          chroma: 'clear',
+          contrast: 'high',
+        ),
+        model: 'gemini-3.6-flash',
+      );
+      expect(warmWinterDeep.undertone, 'Warm');
+      expect(warmWinterDeep.personalColor, 'Autumn');
+
+      final warmWinterClearLight =
+          GeminiFaceAnalysisService.parseAndValidateGeminiResponse(
+        _validGeminiPayload(
+          undertoneLabel: 'warm',
+          personalColorSeason: 'Winter',
+          value: 'light',
+          chroma: 'clear',
+          contrast: 'medium',
+        ),
+        model: 'gemini-3.6-flash',
+      );
+      expect(warmWinterClearLight.personalColor, 'Spring');
+
+      // warm + Summer -> Spring (clear || light) atau Autumn
+      final warmSummerLight =
+          GeminiFaceAnalysisService.parseAndValidateGeminiResponse(
+        _validGeminiPayload(
+          undertoneLabel: 'warm',
+          personalColorSeason: 'Summer',
+          value: 'light',
+          chroma: 'muted',
+          contrast: 'low',
+        ),
+        model: 'gemini-3.6-flash',
+      );
+      expect(warmSummerLight.personalColor, 'Spring');
+
+      final warmSummerMutedMed =
+          GeminiFaceAnalysisService.parseAndValidateGeminiResponse(
+        _validGeminiPayload(
+          undertoneLabel: 'warm',
+          personalColorSeason: 'Summer',
+          value: 'medium',
+          chroma: 'muted',
+          contrast: 'low',
+        ),
+        model: 'gemini-3.6-flash',
+      );
+      expect(warmSummerMutedMed.personalColor, 'Autumn');
+
+      // cool + Spring -> Winter (high || clear) atau Summer
+      final coolSpringClear =
+          GeminiFaceAnalysisService.parseAndValidateGeminiResponse(
+        _validGeminiPayload(
+          undertoneLabel: 'cool',
+          personalColorSeason: 'Spring',
+          value: 'light',
+          chroma: 'clear',
+          contrast: 'medium',
+        ),
+        model: 'gemini-3.6-flash',
+      );
+      expect(coolSpringClear.undertone, 'Cool');
+      expect(coolSpringClear.personalColor, 'Winter');
+
+      final coolSpringMuted =
+          GeminiFaceAnalysisService.parseAndValidateGeminiResponse(
+        _validGeminiPayload(
+          undertoneLabel: 'cool',
+          personalColorSeason: 'Spring',
+          value: 'light',
+          chroma: 'muted',
+          contrast: 'low',
+        ),
+        model: 'gemini-3.6-flash',
+      );
+      expect(coolSpringMuted.personalColor, 'Summer');
+
+      // cool + Autumn -> Winter (deep || high) atau Summer
+      final coolAutumnDeep =
+          GeminiFaceAnalysisService.parseAndValidateGeminiResponse(
+        _validGeminiPayload(
+          undertoneLabel: 'cool',
+          personalColorSeason: 'Autumn',
+          value: 'deep',
+          chroma: 'muted',
+          contrast: 'medium',
+        ),
+        model: 'gemini-3.6-flash',
+      );
+      expect(coolAutumnDeep.personalColor, 'Winter');
+
+      final coolAutumnMed =
+          GeminiFaceAnalysisService.parseAndValidateGeminiResponse(
+        _validGeminiPayload(
+          undertoneLabel: 'cool',
+          personalColorSeason: 'Autumn',
+          value: 'medium',
+          chroma: 'muted',
+          contrast: 'low',
+        ),
+        model: 'gemini-3.6-flash',
+      );
+      expect(coolAutumnMed.personalColor, 'Summer');
+
+      // neutral tetap valid untuk seluruh 4 musim
+      for (final season in ['Spring', 'Summer', 'Autumn', 'Winter']) {
+        final neutralRes =
+            GeminiFaceAnalysisService.parseAndValidateGeminiResponse(
+          _validGeminiPayload(
+            undertoneLabel: 'neutral',
+            personalColorSeason: season,
+          ),
+          model: 'gemini-3.6-flash',
+        );
+        expect(neutralRes.undertone, 'Neutral');
+        expect(neutralRes.personalColor, season);
+      }
     });
   });
 }

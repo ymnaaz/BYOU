@@ -239,6 +239,52 @@ class AnalysisResultModel {
       skinTone.trim().toLowerCase() == 'tidak tersedia';
   bool get hasValidSkinTone => !isSkinToneUncertain && !isSkinToneUnavailable;
 
+  /// Menurunkan sub-label rinci Skin Tone dari skala Monk Skin Tone (`1..10`).
+  static String? skinToneSubLabelForMstScale(int? mstScale) {
+    switch (mstScale) {
+      case 1:
+        return 'Fair';
+      case 2:
+        return 'Fair to Light';
+      case 3:
+        return 'Light';
+      case 4:
+        return 'Light to Medium';
+      case 5:
+        return 'Medium';
+      case 6:
+        return 'Medium to Deep';
+      case 7:
+      case 8:
+        return 'Deep';
+      case 9:
+      case 10:
+        return 'Rich Deep';
+      default:
+        return null;
+    }
+  }
+
+  /// Sub-label rinci Skin Tone berbasis MST (`Fair`, `Light to Medium`, dll.) jika tersedia.
+  /// Mengembalikan `null` untuk data riwayat lama yang belum memiliki metadata MST.
+  String? get skinToneSubLabel {
+    final rawSub = (metrics?['skin_tone_sub_label'] ??
+            metrics?['skinToneSubLabel'])
+        ?.toString()
+        .trim();
+    if (rawSub != null && rawSub.isNotEmpty) {
+      return rawSub;
+    }
+    final rawMst = metrics?['mst_scale'];
+    if (rawMst is int) {
+      return skinToneSubLabelForMstScale(rawMst);
+    }
+    if (rawMst is num) {
+      return skinToneSubLabelForMstScale(rawMst.toInt());
+    }
+    return null;
+  }
+
   bool get isUndertoneDeferred =>
       undertoneStatus == 'deferred' || isDeferredUndertoneValue(undertone);
   bool get isUndertoneUncertain =>

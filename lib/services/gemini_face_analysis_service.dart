@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/product_model.dart';
 import 'api_service.dart';
 import 'gemini_config.dart';
+import 'lighting_quality_helper.dart';
 
 /// Service analisis foto wajah langsung dari Flutter ke Google Gemini Vision REST API
 /// (`POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`).
@@ -52,6 +53,12 @@ class GeminiFaceAnalysisService {
   @visibleForTesting
   static HttpClient Function()? httpClientFactoryOverride;
 
+  /// Override evaluator pencahayaan khusus pengujian offline (unit test).
+  @visibleForTesting
+  static Future<LightingAssessment?> Function(Uint8List bytes)?
+      lightingEvaluatorOverride;
+
+  static const Duration defaultPrimaryModelTimeout = Duration(seconds: 30);
   static const Duration defaultPerModelTimeout = Duration(seconds: 20);
 
   static const Set<int> _fallbackServerStatusCodes = {500, 502, 503, 504};
@@ -79,33 +86,38 @@ WAJIB PATUHI SEMUA ATURAN BERIKUT:
    - Jika foto memiliki tepat 1 wajah yang cukup jelas dan dapat dianalisis -> `face_count = 1`, `is_usable = true`, `reject_reason = "none"`. Jika ada catatan ringan (misalnya sedikit bayangan atau pencahayaan kurang ideal), tetap set `is_usable = true` dengan mengisi `quality_warnings` seperlunya.
    - ATURAN WAJIB JIKA `is_usable == true`: kamu WAJIB memilih tepat satu kategori yang paling condong/mendekati untuk `skin_tone`, `undertone`, dan `personal_color` (jangan pernah mengembalikan nilai ragu/tidak pasti). Jika kondisi foto agak menantang atau hasil berada di perbatasan tipis, tetap pilih kategori yang paling condong, turunkan `confidence` ke `"low"` atau `"medium"`, lalu jelaskan singkat alasannya di `explanation` dan/atau `quality_concern`.
 
-2. ATURAN SKIN TONE (`Light` | `Medium` | `Deep`):
-   - Evaluasi HANYA tingkat kecerahan kulit alami wajah (dahi, pipi, rahang). Abaikan rambut, hijab, baju, latar belakang, aksesori, dan makeup tebal.
-   - `Light`: kulit cerah/terang (fair sampai light ivory/beige; setara skala MST 1–3).
-   - `Medium`: kulit kecerahan menengah (kuning langsat sampai sawo matang sedang / tan; setara skala MST 4–6).
-   - `Deep`: kulit gelap sampai cokelat tua/espresso (setara skala MST 7–10). JANGAN pernah menggunakan label "Dark".
-   - Jika Skin Tone berada di perbatasan, WAJIB pilih satu kategori yang paling mendekati berdasarkan skala MST (`1–3 -> Light`, `4–6 -> Medium`, `7–10 -> Deep`).
-   - Kompensasikan pencahayaan: kulit Deep di cahaya terang tetap Deep; kulit Light di cahaya redup tetap Light.
+2. ATURAN SKIN TONE (`Light` | `Medium` | `Deep`) & MONK SKIN TONE (`mst_scale` 1–10):
+   - Evaluasi HANYA tingkat kecerahan kulit alami wajah dari area dahi tengah atau pipi yang cahayanya paling merata (BUKAN area bayangan rahang/leher). Abaikan rambut, hijab, baju, latar belakang, aksesori, dan makeup tebal.
+   - Tentukan nilai `mst_scale` (integer 1 sampai 10) sesuai patokan kulit pengguna Asia/Indonesia:
+     - `MST 1–3` (`Light`): `1 = Fair` (sangat cerah/porcelain), `2 = Fair to Light` (ivory/putih cerah), `3 = Light` (putih cerah hingga kuning langsat terang). Kulit terang/kuning langsat cerah Asia masuk `MST 2–3` (`Light`), BUKAN `Medium`.
+     - `MST 4–6` (`Medium`): `4 = Light to Medium` (kuning langsat hangat), `5 = Medium` (sawo matang terang–sedang), `6 = Medium to Deep` (sawo matang agak gelap / tan).
+     - `MST 7–10` (`Deep`): `7–8 = Deep` (sawo matang gelap / cokelat tua), `9–10 = Rich Deep` (cokelat sangat gelap / deep espresso). JANGAN pernah menggunakan label "Dark".
+   - Jika Skin Tone berada di perbatasan, WAJIB pilih satu nilai `mst_scale` yang paling mendekati (`1–3 -> Light`, `4–6 -> Medium`, `7–10 -> Deep`).
+   - Kompensasikan pencahayaan indoor yang agak redup agar kulit terang tidak bias ke `Medium`; kulit Deep di cahaya terang tetap Deep, dan kulit Light di cahaya redup tetap Light.
    - Estimasi kode warna `hex` (`#RRGGBB`, tepat 6 digit heksadesimal) yang paling mendekati warna kulit alami pipi/dahi.
 
 3. ATURAN UNDERTONE (`warm` | `cool` | `neutral`):
    - Evaluasi HANYA rona dasar di bawah permukaan kulit wajah alami:
-     - `warm`: kecenderungan kekuningan (yellow), keemasan (golden), atau peach.
-     - `cool`: kecenderungan kemerahan lembut (pink/rosy) atau sedikit kebiruan (bluish).
-     - `neutral`: seimbang, tidak dominan hangat maupun sejuk.
-   - Undertone INDEPENDEN dari Skin Tone: semua level (Light, Medium, Deep) dapat memiliki undertone warm, cool, maupun neutral. Jangan menganggap kulit gelap otomatis warm atau kulit terang otomatis cool.
+     - `warm`: pilih HANYA jika kecenderungan kekuningan (yellow), keemasan (golden), atau peach terlihat jelas dominan.
+     - `cool`: pilih HANYA jika kecenderungan kemerahan lembut (pink/rosy) atau sedikit kebiruan (bluish) terlihat jelas dominan.
+     - `neutral`: jika rona hangat (kuning/golden/peach) dan rona sejuk (pink/rosy/kebiruan) tampak seimbang atau tipis/perbatasan sehingga tidak ada yang jelas dominan, WAJIB pilih `neutral`.
+   - Undertone INDEPENDEN dari Skin Tone (`Light` / `Medium` / `Deep` berbasis `mst_scale`): semua level dapat memiliki undertone warm, cool, maupun neutral. Jangan menganggap kulit gelap otomatis warm atau kulit terang otomatis cool.
+   - Gunakan nilai referensi `CIE-Lab a*` (merah-hijau) dan `CIE-Lab b*` (kuning-biru) yang diberikan pada prompt pengguna sebagai sinyal bantu objektif bersama observasi visual kulit wajah. JANGAN membalikkan rona asli kulit yang terlihat jelas hanya karena spekulasi pencahayaan ruangan (kecuali terdapat color cast ekstrem).
    - Jangan mengarang ciri yang tidak terlihat di foto (misalnya pembuluh darah pergelangan tangan).
-   - Jika Undertone benar-benar seimbang antara hangat dan sejuk, pilih `neutral`; jika ada kecenderungan tipis ke salah satu sisi, WAJIB pilih yang lebih dominan (`warm` atau `cool`).
    - Jika pencahayaan kurang ideal atau makeup agak tebal namun foto masih lolos `is_usable == true`, tetap pilih kategori yang paling condong, turunkan `confidence` ke `"low"` atau `"medium"`, dan tulis catatannya di `quality_concern`.
 
 4. ATURAN PERSONAL COLOR (`Spring` | `Summer` | `Autumn` | `Winter`):
    - Evaluasi gabungan 4 dimensi visual wajah: `undertone`, `value` (`light`/`medium`/`deep`), `chroma` (`muted`/`medium`/`clear`), dan `contrast` (`low`/`medium`/`high` antara kulit, mata, alis, dan bibir alami).
+   - WAJIB SELARAS DENGAN `undertone`:
+     - Jika `undertone == "warm"` -> `personal_color.season` HANYA boleh `"Spring"` atau `"Autumn"`.
+     - Jika `undertone == "cool"` -> `personal_color.season` HANYA boleh `"Summer"` atau `"Winter"`.
+     - Jika `undertone == "neutral"` -> `personal_color.season` boleh salah satu dari `"Spring"`, `"Summer"`, `"Autumn"`, atau `"Winter"` sesuai kombinasi `value`, `chroma`, dan `contrast` yang paling dominan.
    - `Spring`: warm (atau neutral-warm), chroma clear/bright, value light–medium, contrast low–medium.
    - `Summer`: cool (atau neutral-cool), chroma muted/soft, value light–medium, contrast low–medium.
    - `Autumn`: warm (atau neutral-warm), chroma muted/earthy/rich, value medium–deep, contrast low–medium.
    - `Winter`: cool (atau neutral-cool), chroma clear/vivid, value medium–deep (atau light dengan kontras fitur tinggi), contrast medium–high.
    - JANGAN menentukan musim hanya dari warna rambut hitam, warna hijab, pakaian, atau latar belakang. Pengguna Asia/Indonesia berambut gelap atau berhijab tetap bisa masuk Spring, Summer, Autumn, maupun Winter.
-   - Jika Personal Color berada di perbatasan dua musim, WAJIB pilih satu musim yang paling selaras dengan kombinasi undertone, value, chroma, dan contrast yang paling dominan, lalu turunkan `confidence` ke `"low"` atau `"medium"` jika perbedaannya tipis.
+   - Skin Tone tetap independen dari `undertone` dan `personal_color`. Jika Personal Color berada di perbatasan dua musim yang masih selaras dengan `undertone`, pilih satu musim yang paling dominan lalu turunkan `confidence` ke `"low"` atau `"medium"`.
 
 5. ATURAN UMUM:
    - Jangan klaim diagnosis medis/ilmiah mutlak; ini adalah estimasi visual dari satu foto.
@@ -144,6 +156,7 @@ WAJIB PATUHI SEMUA ATURAN BERIKUT:
                 'type': 'STRING',
                 'enum': ['Light', 'Medium', 'Deep'],
               },
+              'mst_scale': <String, dynamic>{'type': 'INTEGER'},
               'hex': <String, dynamic>{'type': 'STRING'},
               'confidence': <String, dynamic>{
                 'type': 'STRING',
@@ -154,6 +167,7 @@ WAJIB PATUHI SEMUA ATURAN BERIKUT:
             },
             'required': [
               'label',
+              'mst_scale',
               'hex',
               'confidence',
               'explanation',
@@ -271,7 +285,7 @@ WAJIB PATUHI SEMUA ATURAN BERIKUT:
     Uint8List imageBytes, {
     String? analysisId,
     Duration requestTimeout = const Duration(seconds: 60),
-    Duration perModelTimeout = defaultPerModelTimeout,
+    Duration? perModelTimeout,
     HttpClient Function()? httpClientFactory,
   }) async {
     if (imageBytes.isEmpty) {
@@ -295,6 +309,8 @@ WAJIB PATUHI SEMUA ATURAN BERIKUT:
     final modelsToTry = GeminiConfig.modelPriorityList;
     final mimeType = detectMimeType(imageBytes);
     final base64Image = base64Encode(imageBytes);
+    final lightingAssessment = await _evaluateLightingSafely(imageBytes);
+    final userPrompt = _buildUserPrompt(lightingAssessment);
     final deadline = DateTime.now().add(requestTimeout);
     final attemptedModels = <String>[];
     AiAnalysisException? lastFallbackError;
@@ -311,8 +327,12 @@ WAJIB PATUHI SEMUA ATURAN BERIKUT:
             );
       }
 
+      final modelTimeoutCap = perModelTimeout ??
+          (modelIdx == 0
+              ? defaultPrimaryModelTimeout
+              : defaultPerModelTimeout);
       final effectiveTimeout =
-          remaining < perModelTimeout ? remaining : perModelTimeout;
+          remaining < modelTimeoutCap ? remaining : modelTimeoutCap;
       attemptedModels.add(activeModel);
 
       try {
@@ -321,6 +341,7 @@ WAJIB PATUHI SEMUA ATURAN BERIKUT:
           model: activeModel,
           mimeType: mimeType,
           base64Image: base64Image,
+          userPrompt: userPrompt,
           analysisId: analysisId,
           requestTimeout: effectiveTimeout,
           usedFallback: modelIdx > 0,
@@ -364,23 +385,63 @@ WAJIB PATUHI SEMUA ATURAN BERIKUT:
         );
   }
 
+  static Future<LightingAssessment?> _evaluateLightingSafely(
+    Uint8List imageBytes,
+  ) async {
+    try {
+      if (lightingEvaluatorOverride != null) {
+        return await lightingEvaluatorOverride!(imageBytes);
+      }
+      return await LightingQualityHelper.evaluateImageBytes(imageBytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String _buildUserPrompt(LightingAssessment? lighting) {
+    const basePrompt =
+        'Analisis foto wajah berikut untuk validasi kualitas foto, Skin Tone, Undertone, dan Personal Color sesuai instruksi sistem. Kembalikan hanya JSON valid sesuai skema.';
+    if (lighting == null) return basePrompt;
+    return '$basePrompt '
+        'Referensi pengukuran piksel wajah: '
+        'meanLuma=${lighting.meanLuma.toStringAsFixed(1)}, '
+        'CIE-Lab a*=${lighting.labA.toStringAsFixed(1)} (merah-hijau), '
+        'CIE-Lab b*=${lighting.labB.toStringAsFixed(1)} (kuning-biru), '
+        'selisih cahaya kiri-kanan=${lighting.leftRightLumaDiff.toStringAsFixed(1)}.';
+  }
+
+  static Map<String, dynamic>? _buildThinkingConfig(String model) {
+    final lower = model.trim().toLowerCase();
+    final isLite = lower.contains('flash-lite') || lower.contains('-lite');
+    if (lower.startsWith('gemini-3')) {
+      if (isLite) return null;
+      return <String, dynamic>{'thinkingLevel': 'LOW'};
+    }
+    if (lower.startsWith('gemini-2.5')) {
+      return <String, dynamic>{'thinkingBudget': isLite ? 0 : 128};
+    }
+    return null;
+  }
+
   static Future<AnalysisResultModel> _callGenerateContent({
     required String apiKey,
     required String model,
     required String mimeType,
     required String base64Image,
+    required String userPrompt,
     required String? analysisId,
     required Duration requestTimeout,
     required bool usedFallback,
     required List<String> attemptedModels,
     required HttpClient Function()? httpClientFactory,
   }) async {
+    final thinkingConfig = _buildThinkingConfig(model);
     final generationConfig = <String, dynamic>{
-      'temperature': 0.1,
+      'temperature': 0.0,
+      'seed': 42,
       'responseMimeType': 'application/json',
       'responseSchema': responseSchema,
-      if (model.startsWith('gemini-2.5'))
-        'thinkingConfig': <String, dynamic>{'thinkingBudget': 0},
+      if (thinkingConfig != null) 'thinkingConfig': thinkingConfig,
     };
 
     final requestPayload = <String, dynamic>{
@@ -393,10 +454,7 @@ WAJIB PATUHI SEMUA ATURAN BERIKUT:
         <String, dynamic>{
           'role': 'user',
           'parts': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'text':
-                  'Analisis foto wajah berikut untuk validasi kualitas foto, Skin Tone, Undertone, dan Personal Color sesuai instruksi sistem. Kembalikan hanya JSON valid sesuai skema.',
-            },
+            <String, dynamic>{'text': userPrompt},
             <String, dynamic>{
               'inline_data': <String, dynamic>{
                 'mime_type': mimeType,
@@ -743,20 +801,28 @@ WAJIB PATUHI SEMUA ATURAN BERIKUT:
       );
     }
 
-    // 2. Validasi ketat skin_tone
+    // 2. Validasi ketat skin_tone & mst_scale (1..10)
     final rawSkinLabelKey =
         skinTone['label']?.toString().trim().toLowerCase() ?? '';
     final normalizedSkinLabel = _validSkinToneLabels[rawSkinLabelKey];
     final skinConfidence =
         skinTone['confidence']?.toString().trim().toLowerCase() ?? '';
+    final mstScaleRaw = skinTone['mst_scale'];
     if (normalizedSkinLabel == null ||
-        !_validConfidences.contains(skinConfidence)) {
+        !_validConfidences.contains(skinConfidence) ||
+        mstScaleRaw is! int ||
+        mstScaleRaw < 1 ||
+        mstScaleRaw > 10) {
       throw const AiAnalysisException(
         errorCode: 'invalid_response',
-        message: 'Nilai Skin Tone pada respons analisis tidak valid.',
+        message: 'Nilai Skin Tone atau mst_scale pada respons analisis tidak valid.',
         statusCode: 200,
       );
     }
+
+    final mstMapped = mapMstScale(mstScaleRaw);
+    final resolvedSkinLabel = mstMapped.category;
+    final resolvedSkinSubLabel = mstMapped.subLabel;
 
     final rawSkinHex = skinTone['hex']?.toString().trim() ?? '';
     final validSkinHex = _hexColorRegex.hasMatch(rawSkinHex)
@@ -814,6 +880,13 @@ WAJIB PATUHI SEMUA ATURAN BERIKUT:
         statusCode: 200,
       );
     }
+    final alignedPcSeason = alignSeasonWithUndertone(
+      undertone: rawUtLabel,
+      season: normalizedPcSeason,
+      value: pcValue,
+      chroma: pcChroma,
+      contrast: pcContrast,
+    );
     final pcExplanation = personalColor['explanation']?.toString().trim() ?? '';
     final pcRecommendation =
         personalColor['recommendation']?.toString().trim() ?? '';
@@ -827,7 +900,9 @@ WAJIB PATUHI SEMUA ATURAN BERIKUT:
       'model_status': 'gemini:$model',
       'skin_tone': <String, dynamic>{
         'status': 'completed',
-        'label': normalizedSkinLabel,
+        'label': resolvedSkinLabel,
+        'sub_label': resolvedSkinSubLabel,
+        'mst_scale': mstScaleRaw,
         'hex': validSkinHex,
         'confidence': null,
         'confidence_level': skinConfidence,
@@ -844,13 +919,15 @@ WAJIB PATUHI SEMUA ATURAN BERIKUT:
       },
       'personal_color': <String, dynamic>{
         'status': 'completed',
-        'label': normalizedPcSeason,
+        'label': alignedPcSeason,
         'confidence': null,
         'confidence_level': pcConfidence,
         'explanation': pcExplanation,
         'recommendation': pcRecommendation,
       },
       'metrics': <String, dynamic>{
+        'mst_scale': mstScaleRaw,
+        'skin_tone_sub_label': resolvedSkinSubLabel,
         'value': pcValue,
         'chroma': pcChroma,
         'contrast': pcContrast,
@@ -863,6 +940,63 @@ WAJIB PATUHI SEMUA ATURAN BERIKUT:
 
     return AnalysisResultModel.fromAnalyzeApiJson(normalizedPayload)
         .copyWith(analysisId: analysisId);
+  }
+
+  /// Penjaga konsistensi deterministik antara `undertone` dan `personal_color.season`.
+  static String alignSeasonWithUndertone({
+    required String undertone,
+    required String season,
+    required String value,
+    required String chroma,
+    required String contrast,
+  }) {
+    final ut = undertone.trim().toLowerCase();
+    if (ut == 'warm') {
+      if (season == 'Summer') {
+        return (chroma == 'clear' || value == 'light') ? 'Spring' : 'Autumn';
+      }
+      if (season == 'Winter') {
+        return (chroma == 'clear' && value != 'deep') ? 'Spring' : 'Autumn';
+      }
+      return season;
+    }
+    if (ut == 'cool') {
+      if (season == 'Spring') {
+        return (contrast == 'high' || chroma == 'clear') ? 'Winter' : 'Summer';
+      }
+      if (season == 'Autumn') {
+        return (value == 'deep' || contrast == 'high') ? 'Winter' : 'Summer';
+      }
+      return season;
+    }
+    return season;
+  }
+
+  /// Pemetaan deterministik skala Monk Skin Tone (`mst_scale` 1–10)
+  /// ke kategori utama (`Light` / `Medium` / `Deep`) dan sub-label rinci.
+  static ({String category, String subLabel}) mapMstScale(int mstScale) {
+    switch (mstScale) {
+      case 1:
+        return (category: 'Light', subLabel: 'Fair');
+      case 2:
+        return (category: 'Light', subLabel: 'Fair to Light');
+      case 3:
+        return (category: 'Light', subLabel: 'Light');
+      case 4:
+        return (category: 'Medium', subLabel: 'Light to Medium');
+      case 5:
+        return (category: 'Medium', subLabel: 'Medium');
+      case 6:
+        return (category: 'Medium', subLabel: 'Medium to Deep');
+      case 7:
+      case 8:
+        return (category: 'Deep', subLabel: 'Deep');
+      case 9:
+      case 10:
+        return (category: 'Deep', subLabel: 'Rich Deep');
+      default:
+        throw RangeError.range(mstScale, 1, 10, 'mstScale');
+    }
   }
 
   static List<String> _parseStringList(dynamic raw) {

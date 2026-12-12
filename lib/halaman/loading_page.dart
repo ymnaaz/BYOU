@@ -35,38 +35,146 @@ class LoadingPage extends StatefulWidget {
 }
 
 class _LoadingPageState extends State<LoadingPage> {
-  double _progress = 0.25;
+  static const int _aiStageCeiling = 72;
+  static const int _saveStageCeiling = 96;
+
+  int _displayPercent = 0;
+  int _stageCeiling = _aiStageCeiling;
+  bool _isCompletingTo100 = false;
   String _statusText = 'Memeriksa pencahayaan dan area wajah...';
   bool _isAnalyzing = true;
   bool _hasStartedAnalysis = false;
   String? _errorCode;
   String? _errorMessage;
   List<String> _errorWarnings = const [];
+  Timer? _progressTimer;
   Timer? _transitionTimer;
+  Completer<void>? _completionRampCompleter;
 
   @override
   void initState() {
     super.initState();
+    _startProgressTicker();
     _runAnalysis();
   }
 
   @override
   void dispose() {
+    _progressTimer?.cancel();
     _transitionTimer?.cancel();
+    if (_completionRampCompleter != null &&
+        !_completionRampCompleter!.isCompleted) {
+      _completionRampCompleter!.complete();
+    }
     super.dispose();
   }
 
+  Duration _nextTickDelay() {
+    if (_isCompletingTo100) {
+      if (widget.autoTransitionDelay == Duration.zero) {
+        return Duration.zero;
+      }
+      if (widget.autoTransitionDelay <= const Duration(milliseconds: 150)) {
+        return const Duration(microseconds: 400);
+      }
+      return const Duration(milliseconds: 20);
+    }
+
+    if (_stageCeiling <= _aiStageCeiling) {
+      if (_displayPercent < 25) return const Duration(milliseconds: 55);
+      if (_displayPercent < 50) return const Duration(milliseconds: 95);
+      if (_displayPercent < 65) return const Duration(milliseconds: 170);
+      return const Duration(milliseconds: 320);
+    }
+
+    if (_displayPercent < 85) return const Duration(milliseconds: 45);
+    if (_displayPercent < 93) return const Duration(milliseconds: 110);
+    return const Duration(milliseconds: 260);
+  }
+
+  void _startProgressTicker() {
+    _progressTimer?.cancel();
+    _scheduleNextProgressTick();
+  }
+
+  void _scheduleNextProgressTick() {
+    if (!mounted || !_isAnalyzing) return;
+    if (_displayPercent >= _stageCeiling) {
+      if (_isCompletingTo100 &&
+          _displayPercent >= 100 &&
+          _completionRampCompleter != null &&
+          !_completionRampCompleter!.isCompleted) {
+        _completionRampCompleter!.complete();
+      }
+      return;
+    }
+
+    _progressTimer?.cancel();
+    _progressTimer = Timer(_nextTickDelay(), () {
+      if (!mounted || !_isAnalyzing) return;
+      if (_displayPercent < _stageCeiling) {
+        setState(() {
+          _displayPercent += 1;
+        });
+      }
+      _scheduleNextProgressTick();
+    });
+  }
+
+  void _advanceStageCeiling(int newCeiling) {
+    if (newCeiling <= _stageCeiling) return;
+    _stageCeiling = newCeiling.clamp(0, 100);
+    if (_progressTimer == null || !_progressTimer!.isActive) {
+      _scheduleNextProgressTick();
+    }
+  }
+
+  Future<void> _animateProgressTo100() async {
+    _isCompletingTo100 = true;
+    _stageCeiling = 100;
+    if (_displayPercent >= 100) return;
+
+    if (widget.autoTransitionDelay == Duration.zero) {
+      _progressTimer?.cancel();
+      while (mounted && _isAnalyzing && _displayPercent < 100) {
+        setState(() {
+          _displayPercent += 1;
+        });
+        await Future<void>.delayed(Duration.zero);
+      }
+      return;
+    }
+
+    _completionRampCompleter = Completer<void>();
+    _progressTimer?.cancel();
+    _scheduleNextProgressTick();
+    await _completionRampCompleter!.future;
+  }
+
+  void _stopProgressOnError() {
+    _progressTimer?.cancel();
+    _isCompletingTo100 = false;
+    if (_completionRampCompleter != null &&
+        !_completionRampCompleter!.isCompleted) {
+      _completionRampCompleter!.complete();
+    }
+  }
+
   void _retryAnalysis() {
+    _progressTimer?.cancel();
     _transitionTimer?.cancel();
     setState(() {
       _hasStartedAnalysis = false;
       _isAnalyzing = true;
-      _progress = 0.25;
+      _displayPercent = 0;
+      _stageCeiling = _aiStageCeiling;
+      _isCompletingTo100 = false;
       _statusText = 'Memeriksa pencahayaan dan area wajah...';
       _errorCode = null;
       _errorMessage = null;
       _errorWarnings = const [];
     });
+    _startProgressTicker();
     _runAnalysis();
   }
 
@@ -113,7 +221,6 @@ class _LoadingPageState extends State<LoadingPage> {
         : AnalysisHistoryStore.generateAnalysisId();
 
     setState(() {
-      _progress = 0.45;
       _statusText = 'Menganalisis skin tone dan personal color...';
     });
 
@@ -130,12 +237,12 @@ class _LoadingPageState extends State<LoadingPage> {
             );
     } on AiAnalysisException catch (e) {
       if (!mounted) return;
+      _stopProgressOnError();
       final displayMessage = e.errorCode == 'multi_face'
           ? '${e.message}\nPerbesar (zoom) atau atur ulang posisi area crop agar hanya satu wajah yang berada di dalam bingkai.'
           : e.message;
       setState(() {
         _isAnalyzing = false;
-        _progress = 0.0;
         _errorCode = e.errorCode;
         _errorMessage = displayMessage;
         _errorWarnings = e.qualityWarnings;
@@ -144,11 +251,11 @@ class _LoadingPageState extends State<LoadingPage> {
       return;
     } catch (e) {
       if (!mounted) return;
+      _stopProgressOnError();
       final msg =
           'Terjadi kendala saat menganalisis foto. Silakan coba lagi atau ambil foto ulang. ($e)';
       setState(() {
         _isAnalyzing = false;
-        _progress = 0.0;
         _errorCode = 'unexpected_error';
         _errorMessage = msg;
         _errorWarnings = const [];
@@ -159,9 +266,9 @@ class _LoadingPageState extends State<LoadingPage> {
 
     if (!mounted) return;
     setState(() {
-      _progress = 0.78;
       _statusText = 'Menyimpan hasil dan menyiapkan rekomendasi...';
     });
+    _advanceStageCeiling(_saveStageCeiling);
 
     // Persiapkan foto analisis (simpan salinan lokal persisten + upload ke Supabase Storage)
     Uint8List? photoBytes = payload?.imageBytes;
@@ -313,8 +420,11 @@ class _LoadingPageState extends State<LoadingPage> {
     );
 
     if (!mounted) return;
+    await _animateProgressTo100();
+
+    if (!mounted) return;
     setState(() {
-      _progress = 1.0;
+      _displayPercent = 100;
       _isAnalyzing = false;
       _statusText = savedOk
           ? 'Analisis selesai! Membuka hasil warna kulitmu...'
@@ -481,19 +591,32 @@ class _LoadingPageState extends State<LoadingPage> {
             ),
           ),
         ] else ...[
-          const Text(
-            'Menganalisis warna kulitmu...',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: CocokinColors.textBody,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Menganalisis warna kulitmu...',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: CocokinColors.textBody,
+                ),
+              ),
+              Text(
+                '$_displayPercent%',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: CocokinColors.primaryMauve,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(99),
             child: LinearProgressIndicator(
-              value: _progress,
+              value: _displayPercent / 100.0,
               minHeight: 6,
               backgroundColor: CocokinColors.borderLight,
               valueColor: const AlwaysStoppedAnimation<Color>(

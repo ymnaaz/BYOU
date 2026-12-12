@@ -47,10 +47,16 @@ void main() {
           );
 
           expect(find.text(entry.$2), findsOneWidget);
-          expect(find.text('Undertone (medium)'), findsOneWidget);
+          expect(find.text('Undertone'), findsOneWidget);
+          expect(find.text('Undertone (medium)'), findsNothing);
+          expect(find.text('Catatan Estimasi Undertone'), findsNothing);
           expect(
             find.text('Estimasi visual menunjukkan kecenderungan ${entry.$1}.'),
-            findsOneWidget,
+            findsNothing,
+          );
+          expect(
+            find.text('Saran: Gunakan cahaya alami netral.'),
+            findsNothing,
           );
         }
       },

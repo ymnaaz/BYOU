@@ -200,11 +200,36 @@ class _HasilPageState extends State<HasilPage> {
     );
   }
 
+  static const String _qualityEstimationNote =
+      'Hasil analisis merupakan estimasi dan dapat dipengaruhi oleh kondisi pencahayaan serta kualitas kamera perangkat yang digunakan.';
+
+  /// Menyajikan catatan kualitas foto dari backend secara objektif tanpa klaim
+  /// berlebihan bahwa fitur wajah/warna kulit tetap terdeteksi dengan jelas.
+  static String _formatQualityWarning(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return trimmed;
+
+    final reassurancePattern = RegExp(
+      r'[\.,;]?\s*(?:namun|tetapi|tapi|meski begitu|meskipun demikian)\b[^.]*(?:tetap|masih)[^.]*(?:jelas|terdeteksi|terbaca|terlihat)[^.]*\.?',
+      caseSensitive: false,
+    );
+    if (!reassurancePattern.hasMatch(trimmed)) {
+      return trimmed;
+    }
+
+    final base = trimmed
+        .replaceAll(reassurancePattern, '')
+        .trim()
+        .replaceFirst(RegExp(r'[\.,;\s]+$'), '');
+    if (base.isEmpty) {
+      return 'Kondisi kualitas foto dapat memengaruhi persepsi warna kulit dan hasil analisis.';
+    }
+    return '$base, sehingga dapat memengaruhi persepsi warna kulit dan hasil analisis.';
+  }
+
   @override
   Widget build(BuildContext context) {
     final res = widget.analysisResult;
-    final hexCodeStr =
-        '#${(res.skinToneHex & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
     final analyzedPhotoWidget = _buildAnalyzedPhotoCard(res);
 
     return Column(
@@ -228,11 +253,6 @@ class _HasilPageState extends State<HasilPage> {
             fontWeight: FontWeight.w700,
             color: CocokinColors.textDark,
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Karakter warna kulitmu • $hexCodeStr',
-          style: const TextStyle(fontSize: 12, color: CocokinColors.textBody),
         ),
         const SizedBox(height: 18),
 
@@ -263,11 +283,20 @@ class _HasilPageState extends State<HasilPage> {
                 const SizedBox(height: 4),
                 ...res.qualityWarnings.map(
                   (w) => Text(
-                    '• $w',
+                    '• ${_formatQualityWarning(w)}',
                     style: const TextStyle(
                       fontSize: 11,
                       color: CocokinColors.textBody,
                     ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  _qualityEstimationNote,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    height: 1.35,
+                    color: CocokinColors.textMuted,
                   ),
                 ),
               ],
@@ -311,9 +340,10 @@ class _HasilPageState extends State<HasilPage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      res.skinToneConfidence != null
-                          ? 'Skin Tone ($hexCodeStr • ${(res.skinToneConfidence! * 100).toStringAsFixed(0)}%)'
-                          : 'Skin Tone ($hexCodeStr)',
+                      (res.skinToneSubLabel != null &&
+                              res.skinToneSubLabel!.isNotEmpty)
+                          ? 'Skin Tone (${res.skinToneSubLabel})'
+                          : 'Skin Tone',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 11,
@@ -385,9 +415,7 @@ class _HasilPageState extends State<HasilPage> {
                     const SizedBox(height: 2),
                     Text(
                       res.hasValidUndertone
-                          ? (res.undertoneConfidence != null
-                              ? 'Undertone (${res.undertoneConfidence})'
-                              : 'Undertone')
+                          ? 'Undertone'
                           : (res.isUndertoneUncertain
                               ? 'Undertone • Perlu Foto Lain'
                               : (res.isUndertoneUnavailable
@@ -405,52 +433,6 @@ class _HasilPageState extends State<HasilPage> {
             ),
           ],
         ),
-        if (res.undertoneExplanation != null &&
-            res.undertoneExplanation!.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: CocokinColors.borderLight),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Catatan Estimasi Undertone',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: CocokinColors.textDark,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  res.undertoneExplanation!,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    height: 1.4,
-                    color: CocokinColors.textBody,
-                  ),
-                ),
-                if (res.undertoneRecommendation != null &&
-                    res.undertoneRecommendation!.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'Saran: ${res.undertoneRecommendation!}',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: CocokinColors.textMuted,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
         const SizedBox(height: 12),
 
         // Kartu Personal Color: Terkunci untuk Free, Terbuka Penuh untuk Premium

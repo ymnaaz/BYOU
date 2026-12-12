@@ -152,7 +152,32 @@ void main() {
       expect(deleteCalled, isFalse);
       expect(AccountTierStorage.getAccountType(testEmail), AccountType.premium);
 
-      // 3. Tekan Hapus Akun lalu konfirmasi Ya, Hapus Akun -> Akun & tier dihapus
+      // Siapkan verifikasi kredensial akun aktif untuk uji tahap konfirmasi identitas
+      ApiService.verifyCredentialsOverrideForTest = ({
+        required String expectedEmail,
+        required String inputEmail,
+        required String password,
+      }) async {
+        if (inputEmail.trim().toLowerCase() !=
+            expectedEmail.trim().toLowerCase()) {
+          return {
+            'success': false,
+            'message':
+                'Email yang kamu masukkan tidak sesuai dengan akun yang sedang login.',
+          };
+        }
+        if (password != 'Rahasia123!') {
+          return {
+            'success': false,
+            'message':
+                'Email atau password yang kamu masukkan salah. Silakan periksa kembali.',
+          };
+        }
+        return {'success': true, 'message': 'Identitas berhasil diverifikasi.'};
+      };
+      addTearDown(() => ApiService.verifyCredentialsOverrideForTest = null);
+
+      // 3. Tekan Hapus Akun -> Ya, Hapus Akun -> muncul tahap Konfirmasi Identitas (belum menghapus)
       await tester.ensureVisible(find.text('Hapus Akun'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Hapus Akun'));
@@ -160,18 +185,51 @@ void main() {
       await tester.tap(find.text('Ya, Hapus Akun'));
       await tester.pumpAndSettle();
 
+      expect(find.text('Konfirmasi Identitas'), findsOneWidget);
+      expect(deleteCalled, isFalse);
+      expect(AccountTierStorage.getAccountType(testEmail), AccountType.premium);
+
+      // 4. Kredensial salah -> akun & membership TIDAK terhapus
+      await tester.enterText(find.byType(TextField).at(0), testEmail);
+      await tester.enterText(find.byType(TextField).at(1), 'PasswordSalah');
+      await tester.tap(find.text('Verifikasi & Hapus'));
+      await tester.pumpAndSettle();
+
+      expect(deleteCalled, isFalse);
+      expect(AccountTierStorage.getAccountType(testEmail), AccountType.premium);
+      expect(
+        find.text(
+          'Email atau password yang kamu masukkan salah. Silakan periksa kembali.',
+        ),
+        findsOneWidget,
+      );
+
+      // 5. Kredensial benar -> proses penghapusan akun berjalan & tier dihapus
+      await tester.enterText(find.byType(TextField).at(1), 'Rahasia123!');
+      await tester.tap(find.text('Verifikasi & Hapus'));
+      await tester.pumpAndSettle();
+
       expect(deleteCalled, isTrue);
       expect(AccountTierStorage.getAccountType(testEmail), AccountType.free);
     });
 
-    testWidgets('ProfilPage menampilkan error di dialog jika Hapus Akun gagal di server', (tester) async {
+    testWidgets('ProfilPage menampilkan error di dialog jika Hapus Akun gagal di server setelah verifikasi identitas', (tester) async {
+      const testEmail = 'gagal_hapus@cocokin.id';
+      ApiService.verifyCredentialsOverrideForTest = ({
+        required String expectedEmail,
+        required String inputEmail,
+        required String password,
+      }) async =>
+          {'success': true, 'message': 'Identitas berhasil diverifikasi.'};
+      addTearDown(() => ApiService.verifyCredentialsOverrideForTest = null);
+
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: SingleChildScrollView(
               child: ProfilPage(
                 userName: 'Yumna',
-                userEmail: 'gagal_hapus@cocokin.id',
+                userEmail: testEmail,
                 isPremium: false,
                 onLogin: () {},
                 onLogout: () {},
@@ -194,11 +252,118 @@ void main() {
       await tester.tap(find.text('Ya, Hapus Akun'));
       await tester.pumpAndSettle();
 
+      await tester.enterText(find.byType(TextField).at(0), testEmail);
+      await tester.enterText(find.byType(TextField).at(1), 'Rahasia123!');
+      await tester.tap(find.text('Verifikasi & Hapus'));
+      await tester.pumpAndSettle();
+
       expect(find.text('Gagal menghapus akun di server.'), findsOneWidget);
       expect(
         find.text('Akun kamu telah dihapus secara permanen.'),
         findsNothing,
       );
+    });
+
+    testWidgets('Keluar Akun (Logout) memerlukan konfirmasi email & password sebelum logout dijalankan', (tester) async {
+      const testEmail = 'logout_test@cocokin.id';
+      bool logoutCalled = false;
+
+      ApiService.verifyCredentialsOverrideForTest = ({
+        required String expectedEmail,
+        required String inputEmail,
+        required String password,
+      }) async {
+        if (inputEmail.trim().toLowerCase() !=
+            expectedEmail.trim().toLowerCase()) {
+          return {
+            'success': false,
+            'message':
+                'Email yang kamu masukkan tidak sesuai dengan akun yang sedang login.',
+          };
+        }
+        if (password != 'PasswordBenar123') {
+          return {
+            'success': false,
+            'message':
+                'Email atau password yang kamu masukkan salah. Silakan periksa kembali.',
+          };
+        }
+        return {'success': true, 'message': 'Identitas berhasil diverifikasi.'};
+      };
+      addTearDown(() => ApiService.verifyCredentialsOverrideForTest = null);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ProfilPage(
+                userName: 'Yumna',
+                userEmail: testEmail,
+                isPremium: false,
+                onLogin: () {},
+                onLogout: () {
+                  logoutCalled = true;
+                },
+                onOpenRiwayat: () {},
+                onOpenCaraKerja: () {},
+                onUnlockPremium: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // 1. Tekan Keluar Akun -> tampilkan dialog konfirmasi identitas, BELUM logout
+      await tester.ensureVisible(find.text('Keluar Akun'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keluar Akun'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Konfirmasi Keluar Akun'), findsOneWidget);
+      expect(logoutCalled, isFalse);
+
+      // 2. Batal -> tutup dialog, tetap login
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(find.text('Konfirmasi Keluar Akun'), findsNothing);
+      expect(logoutCalled, isFalse);
+
+      // 3. Buka lagi -> Email salah -> logout tidak dijalankan
+      await tester.tap(find.text('Keluar Akun'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(0), 'email_lain@cocokin.id');
+      await tester.enterText(find.byType(TextField).at(1), 'PasswordBenar123');
+      await tester.tap(find.text('Konfirmasi Keluar'));
+      await tester.pumpAndSettle();
+
+      expect(logoutCalled, isFalse);
+      expect(
+        find.text(
+          'Email yang kamu masukkan tidak sesuai dengan akun yang sedang login.',
+        ),
+        findsOneWidget,
+      );
+
+      // 4. Password salah -> logout tidak dijalankan
+      await tester.enterText(find.byType(TextField).at(0), testEmail);
+      await tester.enterText(find.byType(TextField).at(1), 'SalahPass');
+      await tester.tap(find.text('Konfirmasi Keluar'));
+      await tester.pumpAndSettle();
+
+      expect(logoutCalled, isFalse);
+      expect(
+        find.text(
+          'Email atau password yang kamu masukkan salah. Silakan periksa kembali.',
+        ),
+        findsOneWidget,
+      );
+
+      // 5. Email benar & password benar -> logout berhasil
+      await tester.enterText(find.byType(TextField).at(1), 'PasswordBenar123');
+      await tester.tap(find.text('Konfirmasi Keluar'));
+      await tester.pumpAndSettle();
+
+      expect(logoutCalled, isTrue);
     });
   });
 }

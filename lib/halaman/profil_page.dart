@@ -844,112 +844,108 @@ class _ProfilPageState extends State<ProfilPage> {
     }
   }
 
+  Future<bool> _showIdentityConfirmDialog({
+    required String title,
+    required String description,
+    required String confirmLabel,
+    required String loadingLabel,
+    required Color accentColor,
+    required Future<void> Function() onVerifiedAction,
+  }) async {
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _IdentityConfirmDialog(
+        title: title,
+        description: description,
+        confirmLabel: confirmLabel,
+        loadingLabel: loadingLabel,
+        accentColor: accentColor,
+        expectedEmail: widget.userEmail ?? '',
+        onVerifiedAction: onVerifiedAction,
+      ),
+    );
+    return result == true;
+  }
+
+  Future<void> _showLogoutConfirmDialog() async {
+    await _showIdentityConfirmDialog(
+      title: 'Konfirmasi Keluar Akun',
+      description:
+          'Masukkan email dan password akun yang sedang digunakan untuk mengonfirmasi keluar akun.',
+      confirmLabel: 'Konfirmasi Keluar',
+      loadingLabel: 'Memverifikasi...',
+      accentColor: CocokinColors.primaryMauve,
+      onVerifiedAction: () async {
+        widget.onLogout();
+      },
+    );
+  }
+
   Future<void> _showDeleteAccountConfirmDialog() async {
-    bool isDeleting = false;
-    String? deleteError;
-    final confirmed = await showDialog<bool>(
+    final proceedToVerify = await showDialog<bool>(
       context: context,
       builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setDialogState) {
-            return AlertDialog(
-              backgroundColor: CocokinColors.bgMain,
-              title: const Text(
-                'Hapus Akun Permanen?',
+        return AlertDialog(
+          backgroundColor: CocokinColors.bgMain,
+          title: const Text(
+            'Hapus Akun Permanen?',
+            style: TextStyle(
+              fontFamily: 'Georgia',
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF9E3A3A),
+            ),
+          ),
+          content: const Text(
+            'Tindakan ini bersifat permanen dan tidak dapat dibatalkan. Akun, status membership, serta seluruh riwayat hasil analisis kamu akan dihapus.',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: CocokinColors.textBody,
+              height: 1.45,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text(
+                'Batal',
                 style: TextStyle(
-                  fontFamily: 'Georgia',
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF9E3A3A),
+                  color: CocokinColors.textDark,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Tindakan ini bersifat permanen dan tidak dapat dibatalkan. Akun, status membership, serta seluruh riwayat hasil analisis kamu akan dihapus.',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: CocokinColors.textBody,
-                      height: 1.45,
-                    ),
-                  ),
-                  if (deleteError != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFBEAEA),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFE2B3B3)),
-                      ),
-                      child: Text(
-                        deleteError!,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: Color(0xFF9E3A3A),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF9E3A3A),
+                foregroundColor: Colors.white,
               ),
-              actions: [
-                TextButton(
-                  onPressed:
-                      isDeleting ? null : () => Navigator.pop(ctx, false),
-                  child: const Text(
-                    'Batal',
-                    style: TextStyle(
-                      color: CocokinColors.textDark,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                ElevatedButton(
-                  onPressed: isDeleting
-                      ? null
-                      : () async {
-                          setDialogState(() {
-                            isDeleting = true;
-                            deleteError = null;
-                          });
-                          try {
-                            if (widget.onDeleteAccount != null) {
-                              await widget.onDeleteAccount!();
-                            }
-                            if (ctx.mounted) {
-                              Navigator.pop(ctx, true);
-                            }
-                          } catch (e) {
-                            if (ctx.mounted) {
-                              setDialogState(() {
-                                isDeleting = false;
-                                deleteError = e
-                                    .toString()
-                                    .replaceFirst('Exception: ', '');
-                              });
-                            }
-                          }
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF9E3A3A),
-                    foregroundColor: Colors.white,
-                  ),
-                  child: Text(
-                    isDeleting ? 'Menghapus...' : 'Ya, Hapus Akun',
-                  ),
-                ),
-              ],
-            );
-          },
+              child: const Text('Ya, Hapus Akun'),
+            ),
+          ],
         );
       },
     );
 
-    if (confirmed == true && mounted) {
+    if (proceedToVerify != true || !mounted) return;
+
+    final deleted = await _showIdentityConfirmDialog(
+      title: 'Konfirmasi Identitas',
+      description:
+          'Untuk melanjutkan penghapusan akun permanen, masukkan email dan password akun yang sedang digunakan.',
+      confirmLabel: 'Verifikasi & Hapus',
+      loadingLabel: 'Menghapus...',
+      accentColor: const Color(0xFF9E3A3A),
+      onVerifiedAction: () async {
+        if (widget.onDeleteAccount != null) {
+          await widget.onDeleteAccount!();
+        }
+      },
+    );
+
+    if (deleted && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           backgroundColor: CocokinColors.textDark,
@@ -1402,7 +1398,7 @@ class _ProfilPageState extends State<ProfilPage> {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton(
-              onPressed: widget.onLogout,
+              onPressed: _showLogoutConfirmDialog,
               style: OutlinedButton.styleFrom(
                 foregroundColor: CocokinColors.textDark,
                 side: const BorderSide(color: CocokinColors.borderCard),
@@ -1499,6 +1495,275 @@ class _ProfilPageState extends State<ProfilPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _IdentityConfirmDialog extends StatefulWidget {
+  final String title;
+  final String description;
+  final String confirmLabel;
+  final String loadingLabel;
+  final Color accentColor;
+  final String expectedEmail;
+  final Future<void> Function() onVerifiedAction;
+
+  const _IdentityConfirmDialog({
+    required this.title,
+    required this.description,
+    required this.confirmLabel,
+    required this.loadingLabel,
+    required this.accentColor,
+    required this.expectedEmail,
+    required this.onVerifiedAction,
+  });
+
+  @override
+  State<_IdentityConfirmDialog> createState() => _IdentityConfirmDialogState();
+}
+
+class _IdentityConfirmDialogState extends State<_IdentityConfirmDialog> {
+  final TextEditingController _emailCtrl = TextEditingController();
+  final TextEditingController _passwordCtrl = TextEditingController();
+  bool _obscurePassword = true;
+  bool _isSubmitting = false;
+  String? _errorMsg;
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleConfirm() async {
+    final inputEmail = _emailCtrl.text.trim();
+    final inputPassword = _passwordCtrl.text;
+
+    if (inputEmail.isEmpty || inputPassword.isEmpty) {
+      setState(() {
+        _errorMsg = 'Email dan password wajib diisi.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _errorMsg = null;
+    });
+
+    final verifyRes = await ApiService.verifyCurrentAccountCredentials(
+      expectedEmail: widget.expectedEmail,
+      inputEmail: inputEmail,
+      password: inputPassword,
+    );
+
+    if (!mounted) return;
+    if (verifyRes['success'] != true) {
+      setState(() {
+        _isSubmitting = false;
+        _errorMsg = verifyRes['message'] as String? ??
+            'Email atau password tidak sesuai.';
+      });
+      return;
+    }
+
+    try {
+      await widget.onVerifiedAction();
+      if (mounted) {
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+          _errorMsg = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: CocokinColors.bgMain,
+      title: Text(
+        widget.title,
+        style: TextStyle(
+          fontFamily: 'Georgia',
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: widget.accentColor,
+        ),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.description,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: CocokinColors.textBody,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (_errorMsg != null) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFBEAEA),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFE2B3B3)),
+                ),
+                child: Text(
+                  _errorMsg!,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: Color(0xFF9E3A3A),
+                  ),
+                ),
+              ),
+            ],
+            const Text(
+              'Email Akun',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: CocokinColors.textDark,
+              ),
+            ),
+            const SizedBox(height: 5),
+            TextField(
+              controller: _emailCtrl,
+              enabled: !_isSubmitting,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              style: const TextStyle(fontSize: 13),
+              decoration: InputDecoration(
+                hintText: 'Masukkan email akun yang digunakan',
+                hintStyle: const TextStyle(
+                  fontSize: 12,
+                  color: CocokinColors.textMuted,
+                ),
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(
+                    color: CocokinColors.borderCard,
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(
+                    color: CocokinColors.borderCard,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(
+                    color: CocokinColors.primaryMauve,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Password Akun',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: CocokinColors.textDark,
+              ),
+            ),
+            const SizedBox(height: 5),
+            TextField(
+              controller: _passwordCtrl,
+              enabled: !_isSubmitting,
+              obscureText: _obscurePassword,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: const TextStyle(fontSize: 13),
+              decoration: InputDecoration(
+                hintText: 'Masukkan password akunmu',
+                hintStyle: const TextStyle(
+                  fontSize: 12,
+                  color: CocokinColors.textMuted,
+                ),
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(
+                    color: CocokinColors.borderCard,
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(
+                    color: CocokinColors.borderCard,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(
+                    color: CocokinColors.primaryMauve,
+                    width: 1.5,
+                  ),
+                ),
+                suffixIcon: IconButton(
+                  onPressed: _isSubmitting
+                      ? null
+                      : () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 18,
+                    color: CocokinColors.textMuted,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSubmitting ? null : () => Navigator.pop(context, false),
+          child: const Text(
+            'Batal',
+            style: TextStyle(
+              color: CocokinColors.textDark,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        ElevatedButton(
+          onPressed: _isSubmitting ? null : _handleConfirm,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: widget.accentColor,
+            foregroundColor: Colors.white,
+          ),
+          child: Text(_isSubmitting ? widget.loadingLabel : widget.confirmLabel),
+        ),
+      ],
     );
   }
 }

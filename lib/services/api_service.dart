@@ -614,6 +614,112 @@ class ApiService {
     };
   }
 
+  /// Override khusus pengujian offline untuk verifikasi ulang kredensial akun.
+  @visibleForTesting
+  static Future<Map<String, dynamic>> Function({
+    required String expectedEmail,
+    required String inputEmail,
+    required String password,
+  })? verifyCredentialsOverrideForTest;
+
+  /// 2c-b. Verifikasi ulang identitas pengguna (email + password) via Supabase Auth
+  /// sebelum tindakan sensitif seperti Keluar Akun dan Hapus Akun Permanen.
+  /// Tidak pernah menyimpan atau mencetak password.
+  static Future<Map<String, dynamic>> verifyCurrentAccountCredentials({
+    required String expectedEmail,
+    required String inputEmail,
+    required String password,
+  }) async {
+    if (verifyCredentialsOverrideForTest != null) {
+      return verifyCredentialsOverrideForTest!(
+        expectedEmail: expectedEmail,
+        inputEmail: inputEmail,
+        password: password,
+      );
+    }
+
+    final cleanInputEmail = inputEmail.trim().toLowerCase();
+    final cleanExpectedEmail = expectedEmail.trim().toLowerCase();
+
+    if (cleanInputEmail.isEmpty || password.isEmpty) {
+      return {
+        'success': false,
+        'message': 'Email dan password wajib diisi.',
+      };
+    }
+    if (!isValidEmail(cleanInputEmail)) {
+      return {
+        'success': false,
+        'message': 'Format email tidak valid (contoh: nama@gmail.com).',
+      };
+    }
+
+    final client = SupabaseConfig.clientOrNull;
+    if (client == null) {
+      return {
+        'success': false,
+        'message':
+            'Konfigurasi autentikasi Supabase belum aktif. Tidak dapat memverifikasi identitas.',
+      };
+    }
+
+    final currentUser = client.auth.currentUser;
+    final activeEmail =
+        (currentUser?.email ?? cleanExpectedEmail).trim().toLowerCase();
+    if (currentUser == null || activeEmail.isEmpty) {
+      return {
+        'success': false,
+        'message': 'Sesi login tidak ditemukan. Silakan masuk ulang.',
+      };
+    }
+
+    if (cleanInputEmail != activeEmail) {
+      return {
+        'success': false,
+        'message':
+            'Email yang kamu masukkan tidak sesuai dengan akun yang sedang login.',
+      };
+    }
+
+    try {
+      final authRes = await client.auth.signInWithPassword(
+        email: activeEmail,
+        password: password,
+      );
+      if (authRes.user == null || authRes.user!.id != currentUser.id) {
+        return {
+          'success': false,
+          'message':
+              'Verifikasi identitas gagal. Silakan periksa kembali email dan password kamu.',
+        };
+      }
+      return {
+        'success': true,
+        'message': 'Identitas berhasil diverifikasi.',
+      };
+    } on AuthException catch (e) {
+      final lower = e.message.toLowerCase();
+      if (lower.contains('invalid login credentials') ||
+          lower.contains('invalid_credentials')) {
+        return {
+          'success': false,
+          'message':
+              'Email atau password yang kamu masukkan salah. Silakan periksa kembali.',
+        };
+      }
+      return {
+        'success': false,
+        'message': mapAuthErrorMessage(e.message),
+      };
+    } catch (_) {
+      return {
+        'success': false,
+        'message':
+            'Gagal memverifikasi identitas. Periksa koneksi internet kamu dan coba lagi.',
+      };
+    }
+  }
+
   /// 2d. Hapus Akun Permanen via Supabase Edge Function `delete-account`
   static Future<Map<String, dynamic>> deleteAccount({
     required String email,

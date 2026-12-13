@@ -221,7 +221,7 @@ class _LoadingPageState extends State<LoadingPage> {
         : AnalysisHistoryStore.generateAnalysisId();
 
     setState(() {
-      _statusText = 'Menganalisis skin tone dan personal color...';
+      _statusText = 'Menganalisis skin tone, undertone dan personal color...';
     });
 
     late final AnalysisResultModel rawResult;

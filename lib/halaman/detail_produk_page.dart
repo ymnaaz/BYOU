@@ -220,6 +220,15 @@ class _DetailProdukPageState extends State<DetailProdukPage> {
         (activeShade?['skinTone'] ?? activeShade?['skin_tone'] ?? '')
             .toString()
             .trim();
+    final String activePersonalColor =
+        (activeShade?['personalColor'] ?? activeShade?['personal_color'] ?? '')
+            .toString()
+            .trim();
+    final String productCategory =
+        (p['category'] ?? '').toString().trim().toLowerCase();
+    final bool showPersonalColor = productCategory == 'eye makeup' ||
+        productCategory == 'blush' ||
+        productCategory == 'lip product';
     final String recommendedShadeName =
         (p['recommendedShade'] ?? '').toString().trim();
     final bool isPersonalized =
@@ -367,6 +376,9 @@ class _DetailProdukPageState extends State<DetailProdukPage> {
                             'Undertone: $activeUndertone',
                           if (activeSkinTone.isNotEmpty)
                             'Skin Tone: $activeSkinTone',
+                          if (showPersonalColor &&
+                              activePersonalColor.isNotEmpty)
+                            'Personal Color: $activePersonalColor',
                           activeHexLabel,
                         ].join(' • '),
                         style: const TextStyle(

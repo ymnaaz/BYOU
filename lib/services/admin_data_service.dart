@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'admin_catalog_constants.dart';
 import 'api_service.dart';
+import 'payment_status_helper.dart';
 import 'product_matching_helper.dart';
 import 'supabase_config.dart';
 
@@ -76,14 +77,20 @@ class AdminDashboardSnapshot {
     return count;
   }
 
-  int get successfulTransactions => transactions.where((t) {
-        final st = (t['status'] ?? '').toString().toLowerCase();
-        final paidAt = (t['paid_at'] ?? '').toString().trim();
-        return st == 'active' || paidAt.isNotEmpty;
-      }).length;
+  int get successfulTransactions => transactions
+      .where(
+        (t) =>
+            PaymentStatusHelper.resolveTransactionStatus(t) ==
+            PaymentTransactionStatus.sukses,
+      )
+      .length;
 
   int get pendingTransactions => transactions
-      .where((t) => (t['status'] ?? '').toString().toLowerCase() == 'pending')
+      .where(
+        (t) =>
+            PaymentStatusHelper.resolveTransactionStatus(t) ==
+            PaymentTransactionStatus.menunggu,
+      )
       .length;
 
   List<Map<String, dynamic>> get productsWithoutImage => products.where((p) {

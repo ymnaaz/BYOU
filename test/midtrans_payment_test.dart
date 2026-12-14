@@ -148,15 +148,21 @@ void main() {
 
       expect(capturedPlan, 'lifetime');
       expect(capturedMethod, 'bca_va');
-      expect(find.text('BYOU-TEST-12345'), findsOneWidget);
+      // Kartu Tagihan Midtrans Sandbox, Order ID, dan tombol Salin Link Pembayaran tidak lagi tampil
+      expect(find.text('Tagihan Midtrans Sandbox'), findsNothing);
+      expect(find.text('BYOU-TEST-12345'), findsNothing);
+      expect(find.text('Salin Link Pembayaran'), findsNothing);
+      // Tombol yang dipertahankan tetap muncul
       expect(find.text('Buka Halaman Bayar Midtrans'), findsOneWidget);
+      expect(find.text('Cek Status Pembayaran'), findsOneWidget);
+      expect(find.text('Ganti Metode'), findsOneWidget);
 
-      // Cek status pertama: masih PENDING -> tetap Free
+      // Cek status pertama: masih Menunggu -> tetap Free
       await tester.ensureVisible(find.text('Cek Status Pembayaran'));
       await tester.tap(find.text('Cek Status Pembayaran'));
       await tester.pumpAndSettle();
       expect(currentType, AccountType.free);
-      expect(find.textContaining('PENDING'), findsOneWidget);
+      expect(find.textContaining('Menunggu'), findsOneWidget);
 
       // Cek status kedua: ACTIVE -> langsung menjadi Premium
       await tester.tap(find.text('Cek Status Pembayaran'));
@@ -207,6 +213,77 @@ void main() {
       expect(currentType, AccountType.free);
       expect(
         find.text('MIDTRANS_SERVER_KEY belum dikonfigurasi.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Status EXPIRED / FAILED tidak mengaktifkan Premium dan menampilkan tombol Buat Transaksi Baru', (tester) async {
+      AccountType currentType = AccountType.free;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: PremiumPage(
+                accountType: currentType,
+                onUpgradePremium: () async {
+                  currentType = AccountType.premium;
+                },
+                onPaymentVerified: () {
+                  currentType = AccountType.premium;
+                },
+                onBack: () {},
+                createPaymentOverride: ({
+                  required String planCode,
+                  required String paymentMethod,
+                }) async =>
+                    {
+                  'success': true,
+                  'orderId': 'BYOU-EXP-999',
+                  'planName': 'BYOU Premium Bulanan',
+                  'paymentMethodLabel': 'QRIS',
+                  'amount': 19000,
+                  'redirectUrl':
+                      'https://app.sandbox.midtrans.com/snap/v4/redirection/exp',
+                },
+                checkPaymentOverride: ({required String orderId}) async => {
+                  'success': true,
+                  'orderId': orderId,
+                  'status': 'expired',
+                  'isPremium': false,
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.ensureVisible(find.text('Upgrade Premium'));
+      await tester.tap(find.text('Upgrade Premium'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Bayar Sekarang (Rp19.000)'));
+      await tester.tap(find.text('Bayar Sekarang (Rp19.000)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tagihan Midtrans Sandbox'), findsNothing);
+      expect(find.text('Salin Link Pembayaran'), findsNothing);
+      expect(find.text('Buka Halaman Bayar Midtrans'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Cek Status Pembayaran'));
+      await tester.tap(find.text('Cek Status Pembayaran'));
+      await tester.pumpAndSettle();
+
+      expect(currentType, AccountType.free);
+      expect(find.textContaining('Gagal'), findsOneWidget);
+      expect(find.text('Buat Transaksi Baru'), findsOneWidget);
+      expect(find.text('Buka Halaman Bayar Midtrans'), findsNothing);
+
+      // Klik Buat Transaksi Baru kembali ke langkah pilih metode
+      await tester.tap(find.text('Buat Transaksi Baru'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Langkah 2 dari 2 • Pilih Metode Pembayaran'),
         findsOneWidget,
       );
     });

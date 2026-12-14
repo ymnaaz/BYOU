@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../main.dart';
 import '../services/admin_catalog_constants.dart';
 import '../services/admin_data_service.dart';
+import '../services/payment_status_helper.dart';
 import '../services/product_matching_helper.dart';
 
 enum AdminMenuSection {
@@ -673,13 +674,13 @@ class _AdminPageState extends State<AdminPage> {
                 Icons.palette_outlined,
               ),
               (
-                'Transaksi Berhasil',
+                'Transaksi Sukses',
                 '${_snapshot.successfulTransactions}',
-                'Status settled/active',
+                'Pembayaran terverifikasi',
                 Icons.check_circle_outline_rounded,
               ),
               (
-                'Transaksi Pending',
+                'Transaksi Menunggu',
                 '${_snapshot.pendingTransactions}',
                 'Menunggu pembayaran',
                 Icons.schedule_rounded,
@@ -931,7 +932,8 @@ class _AdminPageState extends State<AdminPage> {
                 )
               else
                 ..._snapshot.recentTransactions.map((tx) {
-                  final status = (tx['status'] ?? '-').toString();
+                  final txStatus =
+                      PaymentStatusHelper.resolveTransactionStatus(tx);
                   final amount = (tx['amount'] as num?)?.toInt() ?? 0;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -965,8 +967,8 @@ class _AdminPageState extends State<AdminPage> {
                           ),
                         ),
                         _buildStatusBadge(
-                          label: status.toUpperCase(),
-                          positive: status.toLowerCase() == 'active',
+                          label: txStatus.label,
+                          positive: txStatus == PaymentTransactionStatus.sukses,
                         ),
                       ],
                     ),
@@ -3341,7 +3343,7 @@ class _AdminPageState extends State<AdminPage> {
             style: TextStyle(fontSize: 12, color: CocokinColors.textMuted),
           )
         else
-          ..._snapshot.transactions.take(15).map(_buildTransactionCard),
+          ..._snapshot.transactions.take(15).map(_buildSubscriptionHistoryCard),
       ],
     );
   }
@@ -3388,7 +3390,7 @@ class _AdminPageState extends State<AdminPage> {
       final orderId = (tx['external_order_id'] ?? '').toString().toLowerCase();
       final email = (tx['user_email'] ?? '').toString().toLowerCase();
       final uid = (tx['user_id'] ?? '').toString().toLowerCase();
-      final st = (tx['status'] ?? '').toString().toLowerCase();
+      final txStatus = PaymentStatusHelper.resolveTransactionStatus(tx);
 
       if (q.isNotEmpty &&
           !orderId.contains(q) &&
@@ -3396,7 +3398,7 @@ class _AdminPageState extends State<AdminPage> {
           !uid.contains(q)) {
         return false;
       }
-      if (_txStatusFilter != 'Semua' && st != _txStatusFilter.toLowerCase()) {
+      if (_txStatusFilter != 'Semua' && txStatus.label != _txStatusFilter) {
         return false;
       }
       return true;
@@ -3434,22 +3436,17 @@ class _AdminPageState extends State<AdminPage> {
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                initialValue: _txStatusFilter,
+                initialValue: PaymentStatusHelper.transactionFilterOptions
+                        .contains(_txStatusFilter)
+                    ? _txStatusFilter
+                    : 'Semua',
                 decoration: _dialogInputDecoration('Filter Status Pembayaran'),
-                items: const [
-                  'Semua',
-                  'active',
-                  'pending',
-                  'expired',
-                  'failed',
-                  'cancelled',
-                  'refunded',
-                ]
+                items: PaymentStatusHelper.transactionFilterOptions
                     .map(
                       (s) => DropdownMenuItem(
                         value: s,
                         child: Text(
-                          s == 'Semua' ? 'Semua Status' : s.toUpperCase(),
+                          s == 'Semua' ? 'Semua Status' : s,
                           style: const TextStyle(fontSize: 12),
                         ),
                       ),
@@ -3481,15 +3478,15 @@ class _AdminPageState extends State<AdminPage> {
     );
   }
 
-  Widget _buildTransactionCard(Map<String, dynamic> tx) {
+  Widget _buildSubscriptionHistoryCard(Map<String, dynamic> tx) {
     final orderId = (tx['external_order_id'] ?? '-').toString();
     final email = (tx['user_email'] ?? '').toString().trim();
     final uid = (tx['user_id'] ?? '-').toString();
-    final method = (tx['payment_method'] ?? tx['provider'] ?? '-').toString();
     final plan = (tx['plan_name'] ?? tx['plan_code'] ?? '-').toString();
     final amount = (tx['amount'] as num?)?.toInt() ?? 0;
-    final status = (tx['status'] ?? '-').toString();
-    final midStatus = (tx['midtrans_status'] ?? '').toString().trim();
+    final txStatus = PaymentStatusHelper.resolveTransactionStatus(tx);
+    final subStatus = PaymentStatusHelper.resolveSubscriptionStatus(tx);
+    final exp = (tx['expires_at'] ?? '').toString().trim();
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -3511,10 +3508,63 @@ class _AdminPageState extends State<AdminPage> {
                   ),
                 ),
                 _buildStatusBadge(
-                  label: midStatus.isNotEmpty
-                      ? '${status.toUpperCase()} ($midStatus)'
-                      : status.toUpperCase(),
-                  positive: status.toLowerCase() == 'active',
+                  label: subStatus != null ? subStatus.label : txStatus.label,
+                  positive: subStatus == PremiumSubscriptionStatus.aktif,
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            Text(
+              'Pengguna: ${email.isNotEmpty ? email : uid}',
+              style: const TextStyle(fontSize: 11.5, color: CocokinColors.textBody),
+            ),
+            Text(
+              'Paket: $plan • Status Transaksi: ${txStatus.label} • Nominal: ${_formatRupiah(amount)}',
+              style: const TextStyle(fontSize: 11.5, color: CocokinColors.textBody),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              'Dibuat: ${_formatShortDate(tx['created_at'])}'
+              '${subStatus != null && txStatus == PaymentTransactionStatus.sukses ? (exp.isEmpty ? ' • Berlaku: Seumur Hidup' : ' • Berakhir: ${_formatShortDate(exp)}') : ''}',
+              style: const TextStyle(fontSize: 10.5, color: CocokinColors.textMuted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTransactionCard(Map<String, dynamic> tx) {
+    final orderId = (tx['external_order_id'] ?? '-').toString();
+    final email = (tx['user_email'] ?? '').toString().trim();
+    final uid = (tx['user_id'] ?? '-').toString();
+    final method = (tx['payment_method'] ?? tx['provider'] ?? '-').toString();
+    final plan = (tx['plan_name'] ?? tx['plan_code'] ?? '-').toString();
+    final amount = (tx['amount'] as num?)?.toInt() ?? 0;
+    final txStatus = PaymentStatusHelper.resolveTransactionStatus(tx);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _buildCardContainer(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    orderId,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: CocokinColors.textDark,
+                    ),
+                  ),
+                ),
+                _buildStatusBadge(
+                  label: txStatus.label,
+                  positive: txStatus == PaymentTransactionStatus.sukses,
                 ),
               ],
             ),

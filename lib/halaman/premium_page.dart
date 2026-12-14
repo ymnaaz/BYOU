@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../main.dart';
 import '../services/api_service.dart';
 import '../services/midtrans_payment_config.dart';
+import '../services/payment_status_helper.dart';
 import '../services/premium_access_helper.dart';
 import '../services/supabase_config.dart';
 
@@ -50,11 +51,10 @@ class _PremiumPageState extends State<PremiumPage> {
 
   String? _activeOrderId;
   String? _activeRedirectUrl;
-  String? _activePlanName;
   String? _activeMethodLabel;
-  int? _activeAmount;
   String? _statusMessage;
   bool _isError = false;
+  bool _isTerminalFailure = false;
 
   bool get _isSupabaseConfigured =>
       widget.isSupabaseConfiguredOverride ??
@@ -128,17 +128,14 @@ class _PremiumPageState extends State<PremiumPage> {
         _isUpgrading = false;
         _activeOrderId = res['orderId']?.toString();
         _activeRedirectUrl = res['redirectUrl']?.toString();
-        _activePlanName = res['planName']?.toString().isNotEmpty == true
-            ? res['planName'].toString()
-            : _selectedPlan.name;
         _activeMethodLabel =
             res['paymentMethodLabel']?.toString().isNotEmpty == true
                 ? res['paymentMethodLabel'].toString()
                 : _selectedMethod.label;
-        _activeAmount = (res['amount'] as num?)?.toInt() ?? _selectedPlan.amount;
         _isError = false;
+        _isTerminalFailure = false;
         _statusMessage =
-            'Tagihan Midtrans Sandbox berhasil dibuat untuk $_activeMethodLabel. Selesaikan pembayaran di halaman Midtrans, lalu klik "Cek Status Pembayaran".';
+            'Transaksi $_activeMethodLabel berhasil dibuat. Silakan buka halaman pembayaran Midtrans untuk menyelesaikan pembayaran, lalu kembali ke BYOU dan tekan "Cek Status Pembayaran".';
       });
     } else {
       setState(() {
@@ -185,6 +182,7 @@ class _PremiumPageState extends State<PremiumPage> {
         _activeRedirectUrl = null;
         _statusMessage = null;
         _isError = false;
+        _isTerminalFailure = false;
       });
       if (widget.onPaymentVerified != null) {
         widget.onPaymentVerified!();
@@ -194,14 +192,22 @@ class _PremiumPageState extends State<PremiumPage> {
       return;
     }
 
+    final txStatus = PaymentStatusHelper.resolveTransactionStatusFromFields(
+      status: status,
+      midtransStatus: (res['midtransStatus'] ?? res['midtrans_status'] ?? '')
+          .toString(),
+    );
+    final isTerminal = txStatus == PaymentTransactionStatus.gagal ||
+        txStatus == PaymentTransactionStatus.dibatalkan;
+
     setState(() {
-      _isError = status == 'failed' ||
-          status == 'expired' ||
-          status == 'cancelled' ||
-          status == 'refunded';
-      _statusMessage = status == 'pending'
-          ? 'Status Midtrans: PENDING. Silakan selesaikan simulasi pembayaran di halaman Midtrans Sandbox lalu cek kembali.'
-          : 'Status Midtrans: ${status.toUpperCase()}. Silakan buat tagihan baru jika transaksi dibatalkan atau kedaluwarsa.';
+      _isError = isTerminal;
+      _isTerminalFailure = isTerminal;
+      _statusMessage = PaymentStatusHelper.buildUserStatusMessage(
+        status: status,
+        midtransStatus: (res['midtransStatus'] ?? res['midtrans_status'] ?? '')
+            .toString(),
+      );
     });
   }
 
@@ -280,18 +286,6 @@ class _PremiumPageState extends State<PremiumPage> {
       default:
         return Icons.account_balance_outlined;
     }
-  }
-
-  String _formatRupiah(int amount) {
-    final s = amount.toString();
-    final buf = StringBuffer();
-    int c = 0;
-    for (int i = s.length - 1; i >= 0; i--) {
-      buf.write(s[i]);
-      c++;
-      if (c % 3 == 0 && i > 0) buf.write('.');
-    }
-    return 'Rp${buf.toString().split('').reversed.join()}';
   }
 
   @override
@@ -675,71 +669,24 @@ class _PremiumPageState extends State<PremiumPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: CocokinColors.bgMain,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: CocokinColors.borderCard),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Tagihan Midtrans Sandbox',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: CocokinColors.textDark,
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () =>
-                        _copyToClipboard(_activeOrderId ?? '', 'Order ID'),
-                    child: const Icon(
-                      Icons.copy_rounded,
-                      size: 16,
-                      color: CocokinColors.primaryMauve,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              _buildInvoiceRow('Order ID', _activeOrderId ?? '-'),
-              const SizedBox(height: 4),
-              _buildInvoiceRow('Paket', _activePlanName ?? _selectedPlan.name),
-              const SizedBox(height: 4),
-              _buildInvoiceRow(
-                'Metode',
-                _activeMethodLabel ?? _selectedMethod.label,
-              ),
-              const SizedBox(height: 4),
-              _buildInvoiceRow(
-                'Total',
-                _formatRupiah(_activeAmount ?? _selectedPlan.amount),
-              ),
-            ],
-          ),
-        ),
         if (_statusMessage != null) ...[
-          const SizedBox(height: 10),
           _buildStatusBanner(_statusMessage!, isError: _isError),
+          const SizedBox(height: 14),
         ],
-        const SizedBox(height: 14),
-        if (redirectUrl.isNotEmpty) ...[
+        if (_isTerminalFailure) ...[
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () => _openPaymentUrl(redirectUrl),
-              icon: const Icon(Icons.open_in_new_rounded, size: 16),
-              label: const Text(
-                'Buka Halaman Bayar Midtrans',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-              ),
+            child: ElevatedButton(
+              onPressed: () {
+                setState(() {
+                  _activeOrderId = null;
+                  _activeRedirectUrl = null;
+                  _statusMessage = null;
+                  _isError = false;
+                  _isTerminalFailure = false;
+                  _checkoutStep = 2;
+                });
+              },
               style: ElevatedButton.styleFrom(
                 backgroundColor: CocokinColors.primaryMauve,
                 foregroundColor: Colors.white,
@@ -749,111 +696,93 @@ class _PremiumPageState extends State<PremiumPage> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
+              child: const Text(
+                'Buat Transaksi Baru',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () =>
-                  _copyToClipboard(redirectUrl, 'Link pembayaran Midtrans'),
-              icon: const Icon(Icons.link_rounded, size: 16),
-              label: const Text(
-                'Salin Link Pembayaran',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: CocokinColors.textDark,
-                side: const BorderSide(color: CocokinColors.borderCard),
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+        ] else ...[
+          if (redirectUrl.isNotEmpty) ...[
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => _openPaymentUrl(redirectUrl),
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: const Text(
+                  'Buka Halaman Bayar Midtrans',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-        Row(
-          children: [
-            Expanded(
-              child: ElevatedButton(
-                onPressed: _isCheckingStatus ? null : _handleCheckStatus,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: CocokinColors.textDark,
+                  backgroundColor: CocokinColors.primaryMauve,
                   foregroundColor: Colors.white,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  padding: const EdgeInsets.symmetric(vertical: 13),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                child: Text(
-                  _isCheckingStatus
-                      ? 'Mengecek...'
-                      : 'Cek Status Pembayaran',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _isCheckingStatus ? null : _handleCheckStatus,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: CocokinColors.textDark,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    _isCheckingStatus
+                        ? 'Mengecek...'
+                        : 'Cek Status Pembayaran',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            OutlinedButton(
-              onPressed: _isCheckingStatus
-                  ? null
-                  : () {
-                      setState(() {
-                        _activeOrderId = null;
-                        _activeRedirectUrl = null;
-                        _statusMessage = null;
-                        _isError = false;
-                      });
-                    },
-              style: OutlinedButton.styleFrom(
-                foregroundColor: CocokinColors.textBody,
-                side: const BorderSide(color: CocokinColors.borderCard),
-                padding: const EdgeInsets.symmetric(
-                  vertical: 12,
-                  horizontal: 12,
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: _isCheckingStatus
+                    ? null
+                    : () {
+                        setState(() {
+                          _activeOrderId = null;
+                          _activeRedirectUrl = null;
+                          _statusMessage = null;
+                          _isError = false;
+                          _isTerminalFailure = false;
+                        });
+                      },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: CocokinColors.textBody,
+                  side: const BorderSide(color: CocokinColors.borderCard),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                child: const Text(
+                  'Ganti Metode',
+                  style: TextStyle(fontSize: 12),
                 ),
               ),
-              child: const Text(
-                'Ganti Metode',
-                style: TextStyle(fontSize: 12),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildInvoiceRow(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11.5, color: CocokinColors.textMuted),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: CocokinColors.textDark,
-            ),
+            ],
           ),
-        ),
+        ],
       ],
     );
   }

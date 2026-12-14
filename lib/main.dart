@@ -300,9 +300,9 @@ class _MainMobileShellState extends State<MainMobileShell>
     final file = _getSessionFile();
     if (file == null) return;
     try {
-      final String persistedPage = currentPage == 'loading'
-          ? 'hasil'
-          : (currentPage == 'admin' ? 'profil' : currentPage);
+      // Hanya simpan data sesi & data pengguna (bukan posisi halaman/navigasi),
+      // sehingga cold start setelah aplikasi ditutup dari Recent Apps selalu
+      // dimulai bersih dari Beranda sementara background/resume tetap di memori.
       final payload = <String, dynamic>{
         'loggedInUser': loggedInUser,
         'loggedInEmail': loggedInEmail,
@@ -311,13 +311,6 @@ class _MainMobileShellState extends State<MainMobileShell>
           'loggedInProfilePhotoPath': loggedInProfilePhotoPath,
         'accountType': accountTypeToString(accountType),
         'isPremiumUser': isPremiumUser,
-        'currentPage': persistedPage,
-        'redirectAfterLogin': _redirectAfterLogin,
-        'pageBeforeRekomendasi': _pageBeforeRekomendasi,
-        'pageBeforeRiwayat': _pageBeforeRiwayat,
-        'pageBeforePremium': _pageBeforePremium,
-        'pageBeforeDetailProduk': _pageBeforeDetailProduk,
-        'bottomNavIndex': bottomNavIndex,
         'selectedProduct': selectedProduct,
         if (_latestAnalysisResult != null)
           'latestAnalysisResult': _latestAnalysisResult!.toJson(),
@@ -372,18 +365,6 @@ class _MainMobileShellState extends State<MainMobileShell>
         );
       }
 
-      _redirectAfterLogin =
-          decoded['redirectAfterLogin'] as String? ?? 'beranda';
-      _pageBeforeRekomendasi =
-          decoded['pageBeforeRekomendasi'] as String? ?? 'beranda';
-      _pageBeforeRiwayat =
-          decoded['pageBeforeRiwayat'] as String? ?? 'profil';
-      _pageBeforePremium =
-          decoded['pageBeforePremium'] as String? ?? 'hasil';
-      _pageBeforeDetailProduk =
-          decoded['pageBeforeDetailProduk'] as String? ?? 'rekomendasi';
-      bottomNavIndex = (decoded['bottomNavIndex'] as num?)?.toInt() ?? 0;
-
       if (decoded['selectedProduct'] is Map) {
         final restoredProd =
             Map<String, dynamic>.from(decoded['selectedProduct'] as Map);
@@ -414,30 +395,15 @@ class _MainMobileShellState extends State<MainMobileShell>
         );
       }
 
-      final savedPage = decoded['currentPage'] as String? ?? 'beranda';
-      if (loggedInUser == null) {
-        const protectedPages = {
-          'kamera',
-          'loading',
-          'hasil',
-          'riwayat',
-          'detail_riwayat',
-          'premium',
-          'admin',
-        };
-        currentPage = protectedPages.contains(savedPage) ? 'beranda' : savedPage;
-      } else {
-        if (savedPage == 'admin') {
-          currentPage = 'profil';
-        } else if (savedPage == 'detail_riwayat' &&
-            _selectedHistorySession == null) {
-          currentPage = 'riwayat';
-        } else if (savedPage == 'hasil' && _latestAnalysisResult == null) {
-          currentPage = 'beranda';
-        } else {
-          currentPage = savedPage == 'loading' ? 'hasil' : savedPage;
-        }
-      }
+      // Cold start selalu dimulai dari Beranda (abaikan field currentPage lama
+      // dari cocokin_session.json bila masih ada dari versi sebelumnya).
+      _redirectAfterLogin = 'beranda';
+      _pageBeforeRekomendasi = 'beranda';
+      _pageBeforeRiwayat = 'profil';
+      _pageBeforePremium = 'hasil';
+      _pageBeforeDetailProduk = 'rekomendasi';
+      bottomNavIndex = 0;
+      currentPage = 'beranda';
     } catch (_) {}
   }
 

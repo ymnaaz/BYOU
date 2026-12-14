@@ -203,6 +203,33 @@ void main() {
   });
 
   group('GeminiConfig — Daftar Prioritas Model', () {
+    test('konfigurasi default tanpa .env.json memakai gemini-3.8-flash dan urutan fallback terbaru', () {
+      GeminiConfig.resetTestOverrides();
+      expect(GeminiConfig.defaultModel, 'gemini-3.8-flash');
+      expect(
+        GeminiConfig.defaultFallbackModels,
+        'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-flash-lite-latest',
+      );
+      expect(GeminiConfig.model, 'gemini-3.8-flash');
+      expect(
+        GeminiConfig.fallbackModels,
+        [
+          'gemini-3.6-flash',
+          'gemini-3.5-flash-lite',
+          'gemini-flash-lite-latest',
+        ],
+      );
+      expect(
+        GeminiConfig.modelPriorityList,
+        [
+          'gemini-3.8-flash',
+          'gemini-3.6-flash',
+          'gemini-3.5-flash-lite',
+          'gemini-flash-lite-latest',
+        ],
+      );
+    });
+
     test('modelPriorityList menggabungkan model utama + fallback, menghapus kosong & duplikat, mempertahankan urutan', () {
       GeminiConfig.setTestOverrides(
         model: 'gemini-2.5-flash',

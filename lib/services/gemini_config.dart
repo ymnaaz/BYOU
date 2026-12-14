@@ -4,11 +4,12 @@ import 'package:flutter/foundation.dart';
 ///
 /// Tidak menyimpan API key secara hardcoded di source code dan tidak pernah melakukan log `apiKey`.
 /// Jalankan aplikasi dengan:
-/// `flutter run --dart-define=GEMINI_API_KEY=<api_key> --dart-define=GEMINI_MODEL=gemini-2.5-flash --dart-define=GEMINI_FALLBACK_MODELS=gemini-2.5-flash-lite`
+/// `flutter run --dart-define=GEMINI_API_KEY=<api_key> --dart-define=GEMINI_MODEL=gemini-3.8-flash --dart-define=GEMINI_FALLBACK_MODELS=gemini-3.6-flash,gemini-3.5-flash-lite,gemini-flash-lite-latest`
 /// atau `--dart-define-from-file=.env.json`.
 class GeminiConfig {
-  static const String defaultModel = 'gemini-2.5-flash';
-  static const String defaultFallbackModels = 'gemini-2.5-flash-lite';
+  static const String defaultModel = 'gemini-3.8-flash';
+  static const String defaultFallbackModels =
+      'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-flash-lite-latest';
 
   static const String _envApiKey = String.fromEnvironment(
     'GEMINI_API_KEY',
